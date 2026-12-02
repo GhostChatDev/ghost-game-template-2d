@@ -23,9 +23,13 @@
   unchanged, the Sound and Music buttons on the title and pause screens, and the M key (mutes both). Each effect
   peaks at 0.05..0.5 and lasts at most 1.5 s; the music stays below the loudest effect (checked). No audio files.
   Write new music for a new game; never copy a known tune.
+- Publishing: every folder installs to a phone's home screen and plays offline after one visit
+  (`manifest.webmanifest`, `icons/`, `sw.js`, `src/offline.js`). On a new game change the manifest's name,
+  short_name and colours, draw `icons/icon.svg` and run `node tools/icons.mjs <folder>`. Keep `sw.js` next to
+  `index.html`. `node tools/package.mjs <folder>` makes `dist/<folder>.zip` with the engine inside (itch.io).
 - Original games only: no names, characters, levels or art from an existing game.
-- After a change run `node tests/contract.check.mjs <folder>` and `node tests/genre.check.mjs <folder>`, and report
-  what they printed.
+- After a change run `node tests/contract.check.mjs <folder>`, `node tests/genre.check.mjs <folder>` and
+  `node tests/publish.check.mjs <folder>`, and report what they printed.
 
 ## File map
 - `phaser/`, `littlejs/`: `index.html` (import map, HUD, screens), `style.css`, `src/loop.js` (identical in every folder),
@@ -34,6 +38,7 @@
   `src/level.js` / `src/map.js` (level and waves as text)
 - `tests/contract.check.mjs`: 31 browser checks for one folder, phone and computer
 - `tests/genre.check.mjs`: genre rules and a bot playtest with a balance table; `tests/bots/`: one bot per folder;
-  `tests/lib.mjs`: server, browser, bot runner
+  `tests/lib.mjs`: server, browser, bot runner; `tests/publish.check.mjs`: installs, offline, the zip
+- `tools/icons.mjs`: a folder's `icons/icon.svg` to 192 / 512 px PNGs; `tools/package.mjs`: the self-contained zip
 - `.github/workflows/checks.yml`: runs both kinds of checks for every folder on every push
 - `index.html`: links to both games

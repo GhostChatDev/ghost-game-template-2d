@@ -124,6 +124,11 @@ for (const view of [{ name: "phone", size: { width: 390, height: 844 }, touch: t
     const fxPeak = Math.max(...Object.values(levels).map((l) => l.peak));
     record("music: a seamless loop under the effects", !!mi && Math.abs(mi.seconds - mi.wantSeconds) < 0.001 && mi.seam < 0.05 && mi.rms >= 0.01 && mi.peak <= fxPeak,
       mi ? `${mi.seconds} s (notes say ${mi.wantSeconds} s), seam ${mi.seam}, rms ${mi.rms}, peak ${mi.peak} (loudest effect ${fxPeak})` : "no music");
+    // A 20 s round from here: the 2 s one above can end in the middle of these steps on a slow machine.
+    await page.goto(page.url().replace("round=2", "round=20"), { waitUntil: "load" });
+    await page.waitForFunction(() => window.game?.ready === true, null, { timeout: 20000 }).catch(() => {});
+    await press(page, "Play", false);
+    await screenIs(page, "playing");
     if ((await g(page)).musicOff) {                         // M turned it off with the effects, above: back on
       await press(page, "Pause", false); await press(page, "Music: off", false); await press(page, "Resume", false);
     }

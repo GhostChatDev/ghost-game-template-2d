@@ -40,6 +40,15 @@ jobs:
         run: node tests/contract.check.mjs ${{ matrix.starter }}
       - name: Genre rules and a playtest by the bot, with a balance report (${{ matrix.starter }})
         run: node tests/genre.check.mjs ${{ matrix.starter }}
+      - name: Publish checks (installs, plays offline, the zip runs with no internet) (${{ matrix.starter }})
+        run: node tests/publish.check.mjs ${{ matrix.starter }}
+      - name: The zip for itch.io or any static host
+        run: node tools/package.mjs ${{ matrix.starter }} --out dist
+      - name: Keep the zip (download it from this run)
+        uses: actions/upload-artifact@v4
+        with:
+          name: zip-${{ matrix.starter }}
+          path: dist/*.zip
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4
