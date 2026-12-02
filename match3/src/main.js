@@ -16,7 +16,14 @@ const LOOK = [
   { color: 0xf2b705, shape: "diamond" }, { color: 0xa66cff, shape: "hexagon" }, { color: 0xf2f2f2, shape: "cross" },
 ];
 
-const sound = createSound({ saveKey: "gem-swap-sound-v1", effects: {
+// Music: an original 4-bar loop (easy, G Em C D), one token per sixteenth note ("." rests). Change the notes, the
+// instruments (ZzFX lists; the pitch is set per note) or the tempo; src/sound.js renders it once as a seamless loop.
+const SONG = { bpm: 100, tracks: [
+  { instrument: [.55, 0, 0, .01, .14, .08, 1, 1], notes: "G2 . . . . . G3 . G2 . . . . . D3 . E2 . . . . . E3 . E2 . . . . . B2 . C2 . . . . . C3 . C2 . . . . . G2 . D2 . . . . . D3 . D2 . . . . . A2 ." },
+  { instrument: [.2, 0, 0, .005, .02, .18, 2, .8], notes: "G4 . B4 . D5 . G5 . D5 . B4 . G4 . B4 . E4 . G4 . B4 . E5 . B4 . G4 . E4 . G4 . C4 . E4 . G4 . C5 . G4 . E4 . C4 . E4 . D4 . F#4 . A4 . D5 . A4 . F#4 . D4 . F#4 ." },
+  { instrument: [.06, 0, 0, 0, .005, .03, 4, 1], notes: ". . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 ." },
+] };
+const sound = createSound({ saveKey: "gem-swap-sound-v1", music: SONG, effects: {
   start: [, , 537, .02, .02, .22, 1, 1.59, -6.98, 4.97],
   pick: [.6, , 700, , .02, .04, 1, 1.5],
   swap: [.7, , 420, .01, .03, .07, 1, 1.2, 8],
@@ -32,6 +39,7 @@ let taps = [];                          // taps and swipes since the last step
 let rng, board, drop, flash, cursor, selected, busy, phase, pending, combo, score, timeLeft, stats;
 let frames = 0, ready = false;
 const loop = createLoop({
+  onScreen: (screen) => sound.scene(screen),   // the music follows the screens
   saveKey: "gem-swap-save-v1",
   onStart() {
     input.reset();
@@ -216,5 +224,6 @@ Object.defineProperty(window, "game", { value: Object.freeze({
   get idle() { return phase === "idle"; }, get combo() { return combo ?? 0; },
   get hint() { return board && phase === "idle" ? findMove(board) : null; }, get stats() { return { ...(stats ?? {}) }; },
   get frames() { return frames; }, get ready() { return ready; },
-  get muted() { return sound.muted; }, get sounds() { return sound.played; }, get soundLevels() { return sound.levels(); },
+  get muted() { return sound.muted; }, get musicOff() { return sound.musicOff; }, get music() { return sound.musicInfo(); },
+  get output() { return sound.output(); }, get sounds() { return sound.played; }, get soundLevels() { return sound.levels(); },
 }) });

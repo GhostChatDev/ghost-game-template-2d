@@ -23,7 +23,14 @@ const solidAt = (c, r) => c < 0 || c >= COLS || (r >= 0 && r < ROWS && LEVEL[r][
 const spikeAt = (c, r) => r >= 0 && r < ROWS && LEVEL[r]?.[c] === "^";
 const footOf = (t) => ({ x: t.c * TILE + TILE / 2, y: (t.r + 1) * TILE });   // standing point of a tile
 
-const sound = createSound({ saveKey: "sky-hop-sound-v1", effects: {
+// Music: an original 4-bar loop (bouncy, F C Dm Bb), one token per sixteenth note ("." rests). Change the notes, the
+// instruments (ZzFX lists; the pitch is set per note) or the tempo; src/sound.js renders it once as a seamless loop.
+const SONG = { bpm: 116, tracks: [
+  { instrument: [.55, 0, 0, .01, .14, .08, 1, 1], notes: "F2 . . . . . F3 . F2 . . . . . C3 . C2 . . . . . C3 . C2 . . . . . G2 . D2 . . . . . D3 . D2 . . . . . A2 . A#2 . . . . . A#3 . A#2 . . . . . F3 ." },
+  { instrument: [.2, 0, 0, .005, .02, .18, 2, .8], notes: "F4 . C5 . A4 . F5 . F4 . C5 . A4 . C5 . C4 . G4 . E4 . C5 . C4 . G4 . E4 . G4 . D4 . A4 . F4 . D5 . D4 . A4 . F4 . A4 . A#4 . F5 . D5 . A#5 . A#4 . F5 . D5 . F5 ." },
+  { instrument: [.06, 0, 0, 0, .005, .03, 4, 1], notes: ". . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 ." },
+] };
+const sound = createSound({ saveKey: "sky-hop-sound-v1", music: SONG, effects: {
   start: [, , 537, .02, .02, .22, 1, 1.59, -6.98, 4.97],
   jump: [, , 280, .01, .03, .12, 1, 1.4, 12],
   coin: [, , 1675, , .06, .24, 1, 1.82, , , 837, .06],
@@ -38,6 +45,7 @@ const touch = { dir: 0, jump: false };   // filled from the pointers each frame
 let stats = { jumps: 0, stomps: 0, hurts: 0, peak: 0 };
 let p, coins, enemies, checkpoint, score, lives, timeLeft, safe, coyote, buffer, jumpHeld, won, frames = 0, ready = false;
 const loop = createLoop({
+  onScreen: (screen) => sound.scene(screen),   // the music follows the screens
   saveKey: "sky-hop-save-v1",
   onStart() {
     input.reset();
@@ -199,5 +207,6 @@ Object.defineProperty(window, "game", { value: Object.freeze({
   get enemies() { return (enemies ?? []).filter((e) => e.alive).map((e) => ({ x: +e.x.toFixed(1), y: e.y })); },
   get map() { return LEVEL; }, get tile() { return TILE; }, get goal() { return footOf(GOAL); },
   get frames() { return frames; }, get ready() { return ready; },
-  get muted() { return sound.muted; }, get sounds() { return sound.played; }, get soundLevels() { return sound.levels(); },
+  get muted() { return sound.muted; }, get musicOff() { return sound.musicOff; }, get music() { return sound.musicInfo(); },
+  get output() { return sound.output(); }, get sounds() { return sound.played; }, get soundLevels() { return sound.levels(); },
 }) });

@@ -18,7 +18,14 @@ const REDUCED_MOTION = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // Sound effects: ZzFX parameter lists (make them at https://killedbyapixel.github.io/ZzFX/). LittleJS has its own
 // ZzFX too; src/sound.js is used so both starters mute, save and get checked the same way.
-const sound = createSound({ saveKey: "meteor-dodge-sound-v1", effects: {
+// Music: an original 4-bar loop (tense, Em C D Bm), one token per sixteenth note ("." rests). Change the notes, the
+// instruments (ZzFX lists; the pitch is set per note) or the tempo; src/sound.js renders it once as a seamless loop.
+const SONG = { bpm: 132, tracks: [
+  { instrument: [.55, 0, 0, .01, .14, .08, 1, 1], notes: "E2 . . . . . E3 . E2 . . . . . B2 . C2 . . . . . C3 . C2 . . . . . G2 . D2 . . . . . D3 . D2 . . . . . A2 . B2 . . . . . B3 . B2 . . . . . F#3 ." },
+  { instrument: [.2, 0, 0, .005, .02, .18, 2, .8], notes: "E4 . E4 . G4 . G4 . B4 . B4 . G4 . G4 . C4 . C4 . E4 . E4 . G4 . G4 . E4 . E4 . D4 . D4 . F#4 . F#4 . A4 . A4 . F#4 . F#4 . B4 . B4 . D5 . D5 . F#5 . F#5 . D5 . D5 ." },
+  { instrument: [.06, 0, 0, 0, .005, .03, 4, 1], notes: ". . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 ." },
+] };
+const sound = createSound({ saveKey: "meteor-dodge-sound-v1", music: SONG, effects: {
   start: [, , 537, .02, .02, .22, 1, 1.59, -6.98, 4.97],
   hit: [1.5, , 90, .01, .08, .3, 4, 2, , , , , , 1.2, , .3],
   over: [, , 400, .04, .3, .5, 1, .5, -3, , , , , , , , .1],
@@ -29,6 +36,7 @@ let rng, score, lives, meteors, spawnIn, timeLeft, ship, safe, frames = 0, ready
 const hud = (id, text) => { const el = document.getElementById(id); if (el.textContent !== text) el.textContent = text; };
 
 const loop = createLoop({
+  onScreen: (screen) => sound.scene(screen),   // the music follows the screens
   saveKey: "meteor-dodge-save-v1",
   onStart() {
     rng = mulberry32(1);
@@ -110,5 +118,6 @@ Object.defineProperty(window, "game", { value: Object.freeze({
   get meteorList() { return (meteors ?? []).map((m) => ({ x: +m.x.toFixed(2), y: +m.y.toFixed(2), r: +m.r.toFixed(2), v: +m.v.toFixed(2) })); },
   get arena() { return { w: ARENA.x, h: ARENA.y }; },
   get frames() { return frames; }, get ready() { return ready; },
-  get muted() { return sound.muted; }, get sounds() { return sound.played; }, get soundLevels() { return sound.levels(); },
+  get muted() { return sound.muted; }, get musicOff() { return sound.musicOff; }, get music() { return sound.musicInfo(); },
+  get output() { return sound.output(); }, get sounds() { return sound.played; }, get soundLevels() { return sound.levels(); },
 }) });

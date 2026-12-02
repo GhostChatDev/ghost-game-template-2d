@@ -1,9 +1,9 @@
 // The game loop contract (ghost-skills game-loop-contract; the same as ghost-game-template), engine-free:
 // screens title -> playing <-> paused -> over, buttons Play / Pause / Resume / Play again, Enter or Space to start,
 // P or Esc to pause, a hidden tab pauses, a saved best score, and a read-only window.game for the checks.
-// Sound (src/sound.js) is separate: M or the Sound button mutes, and the choice is saved.
+// Sound (src/sound.js) is separate; pass onScreen: (s) => sound.scene(s) so the music follows the screens.
 // The engine (Phaser or LittleJS) only draws and calls step(dt) while screen === "playing".
-export function createLoop({ saveKey, onStart, onEnd }) {
+export function createLoop({ saveKey, onStart, onEnd, onScreen }) {
   let screen = "title";
   let state = {};
   try { state = JSON.parse(localStorage.getItem(saveKey) || "{}") || {}; } catch { state = {}; }
@@ -17,6 +17,7 @@ export function createLoop({ saveKey, onStart, onEnd }) {
       for (const s of ["title", "paused", "over"]) $(`screen-${s}`).hidden = s !== next;
       $("pause-btn").hidden = next !== "playing";
       document.querySelector(`#screen-${next} button`)?.focus({ preventScroll: true });
+      onScreen?.(next);                                   // e.g. sound.scene: music plays only while playing
     },
     start() { onStart(); loop.setScreen("playing"); },
     end(score, title, text) {

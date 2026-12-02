@@ -16,7 +16,14 @@ const STEP = 1 / 60;
 const REDUCED_MOTION = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // Sound effects: ZzFX parameter lists (make them at https://killedbyapixel.github.io/ZzFX/).
-const sound = createSound({ saveKey: "coin-catch-sound-v1", effects: {
+// Music: an original 4-bar loop (bright, C G Am F), one token per sixteenth note ("." rests). Change the notes, the
+// instruments (ZzFX lists; the pitch is set per note) or the tempo; src/sound.js renders it once as a seamless loop.
+const SONG = { bpm: 120, tracks: [
+  { instrument: [.55, 0, 0, .01, .14, .08, 1, 1], notes: "C2 . . . . . C3 . C2 . . . . . G2 . G2 . . . . . G3 . G2 . . . . . D3 . A2 . . . . . A3 . A2 . . . . . E3 . F2 . . . . . F3 . F2 . . . . . C3 ." },
+  { instrument: [.2, 0, 0, .005, .02, .18, 2, .8], notes: "C4 . E4 . G4 . C5 . G4 . E4 . C4 . E4 . G4 . B4 . D5 . G5 . D5 . B4 . G4 . B4 . A4 . C5 . E5 . A5 . E5 . C5 . A4 . C5 . F4 . A4 . C5 . F5 . C5 . A4 . F4 . A4 ." },
+  { instrument: [.06, 0, 0, 0, .005, .03, 4, 1], notes: ". . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 . . . A7 ." },
+] };
+const sound = createSound({ saveKey: "coin-catch-sound-v1", music: SONG, effects: {
   start: [, , 537, .02, .02, .22, 1, 1.59, -6.98, 4.97],
   coin: [, , 1675, , .06, .24, 1, 1.82, , , 837, .06],
   miss: [, , 150, .01, .04, .2, 2, 1.5, -4, , , , , .4],
@@ -30,6 +37,7 @@ const held = { left: false, right: false };
 const hud = (id, text) => { const el = document.getElementById(id); if (el.textContent !== text) el.textContent = text; };
 
 const loop = createLoop({
+  onScreen: (screen) => sound.scene(screen),   // the music follows the screens
   saveKey: "coin-catch-save-v1",
   onStart() {
     rng = mulberry32(1);
@@ -122,5 +130,6 @@ Object.defineProperty(window, "game", { value: Object.freeze({
   get player() { return { x: basketX ?? W / 2, y: BASKET.y }; }, get coins() { return coins?.length ?? 0; },
   get coinList() { return (coins ?? []).map((c) => ({ x: Math.round(c.x), y: Math.round(c.y) })); }, get stats() { return { ...stats }; },
   get frames() { return frames; }, get ready() { return ready; }, get size() { return { w: W, h: H }; },
-  get muted() { return sound.muted; }, get sounds() { return sound.played; }, get soundLevels() { return sound.levels(); },
+  get muted() { return sound.muted; }, get musicOff() { return sound.musicOff; }, get music() { return sound.musicInfo(); },
+  get output() { return sound.output(); }, get sounds() { return sound.played; }, get soundLevels() { return sound.levels(); },
 }) });
