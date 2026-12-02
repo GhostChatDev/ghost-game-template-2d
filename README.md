@@ -11,6 +11,12 @@ the choice is saved.
 |---|---|---|---|
 | `phaser/` | [Phaser](https://github.com/phaserjs/phaser) 4.2.1 (MIT) | Coin Catch: move a basket, three misses and it is over | a fuller 2D game: scenes, input, physics later |
 | `littlejs/` | [LittleJS](https://github.com/KilledByAPixel/LittleJS) 1.31.2 (MIT) | Meteor Dodge: survive 30 s (a landscape arena: on an upright phone it sits in a band) | a tiny, fast game |
+| `platformer/` | Phaser 4.2.1 | Sky Hop: run and jump to the flag; spikes, pits, walkers to stomp, a checkpoint; the level is text (`src/level.js`) | platformers, runners |
+| `tower-defense/` | Phaser 4.2.1 | Bridge Keep: build and upgrade towers beside a road, hold 6 waves; map and waves in `src/map.js` | tower defense, strategy on a grid |
+| `match3/` | Phaser 4.2.1 | Gem Swap: swap gems (tap, swipe or keys), chains, reshuffle when stuck, 90 s score attack; each gem has its own colour **and** shape | match-3, tile puzzles |
+
+The genre starters keep their rules engine-free (plain JavaScript in `step(dt)`, reading keys through
+`src/input.js`); Phaser only draws. That keeps the rules testable and lets a bot play them.
 
 No build step: each engine comes from one pinned import map entry. Pages need a web server (or GitHub Pages).
 
@@ -31,7 +37,14 @@ node tests/contract.check.mjs phaser
 node tests/contract.check.mjs littlejs
 ```
 
-28 checks each, on a phone (tap, touch drag) and a computer (click, arrow keys): loads on the title screen, fills the
+**Genre checks and playtests** (`node tests/genre.check.mjs <folder>`): each game's own rules (a held jump clears 3
+tiles; towers cost gold and only go on grass; a swap with no line slides back, a swipe swaps...), then its bot in
+`tests/bots/<folder>.js` plays through real key events and the run must reach its goal: the bot finishes the level,
+holds every wave, plays a full round; the waves beat a player who builds nothing; the bot beats a player who does
+nothing. A balance table (score, lives, hits, leaks, chains...) is printed and saved in
+`test-results/<folder>/genre.json`. Change a level, a wave or a tuning number and the bot tells you if it broke.
+
+Contract checks: 28 each, on a phone (tap, touch drag) and a computer (click, arrow keys): loads on the title screen, fills the
 screen with no sideways scroll, Play starts, touch or keys move the player, the run advances, Pause freezes it,
 Resume continues, a hidden tab pauses, no errors; and with `?round=3`: Enter starts, the run ends, the best score is
 saved, Play again resets, sound plays; and sound: every effect is audible but far from clipping (peak 0.05..0.5,

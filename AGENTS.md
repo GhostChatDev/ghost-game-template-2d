@@ -1,7 +1,13 @@
 # AGENTS.md
 
 ## Rules
-- Start a 2D browser game by copying `phaser/` or `littlejs/` (see README for which). One engine per game.
+- Start a 2D browser game by copying the folder closest to the genre: `platformer/`, `tower-defense/`, `match3/`,
+  or `phaser/` / `littlejs/` for anything else (see README). One engine per game.
+- Genre starters: rules are plain JavaScript in `step(dt)`, keys come from `src/input.js`, Phaser only draws. Keep
+  `globalThis.ghostBot?.()` right before each `step(STEP)` call: the playtest bot runs there.
+- Every game has a bot in `tests/bots/<folder>.js` and genre checks in `tests/genre.check.mjs`. When you change the
+  rules, levels, waves or tuning, update the bot if it needs a new trick, keep its checks passing, and report the
+  balance table it prints (a level the bot cannot finish is a level to fix, not a check to loosen).
 - The engine comes from the import map in `index.html` at one pinned version. No bundler, no build step, no
   package.json (a package.json makes the Ghost Screenshots check treat the repo as an app and build it).
 - Keep `src/loop.js` unchanged: it is the game loop contract (screens, buttons, pause on hidden tab, saved best,
@@ -15,11 +21,16 @@
   button on the title and pause screens, and the M key. Each effect must peak at 0.05..0.5 and last at most 1.5 s
   (`window.game.soundLevels`, checked). No music file or audio asset is needed.
 - Original games only: no names, characters, levels or art from an existing game.
-- After a change run `node tests/contract.check.mjs <folder>` and report what it printed.
+- After a change run `node tests/contract.check.mjs <folder>` and `node tests/genre.check.mjs <folder>`, and report
+  what they printed.
 
 ## File map
-- `phaser/`, `littlejs/`: `index.html` (import map, HUD, screens), `style.css`, `src/loop.js` (identical in both),
+- `phaser/`, `littlejs/`: `index.html` (import map, HUD, screens), `style.css`, `src/loop.js` (identical in every folder),
   `src/main.js` (the game), `src/sound.js` (effects, mute; identical in both), `src/zzfx.js` (ZzFX 1.4.0, MIT)
+- `platformer/`, `tower-defense/`, `match3/`: the same files plus `src/input.js` (keys for the rules) and
+  `src/level.js` / `src/map.js` (level and waves as text)
 - `tests/contract.check.mjs`: 28 browser checks for one folder, phone and computer
-- `.github/workflows/checks.yml`: runs the checks for both on every push
+- `tests/genre.check.mjs`: genre rules and a bot playtest with a balance table; `tests/bots/`: one bot per folder;
+  `tests/lib.mjs`: server, browser, bot runner
+- `.github/workflows/checks.yml`: runs both kinds of checks for every folder on every push
 - `index.html`: links to both games

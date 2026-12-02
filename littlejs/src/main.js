@@ -75,7 +75,7 @@ function step(dt) {
 }
 
 function gameUpdate() {
-  if (loop.screen === "playing") step(STEP);   // LittleJS calls this at a fixed 60 per second
+  if (loop.screen === "playing") { globalThis.ghostBot?.(); step(STEP); } // LittleJS calls this 60 times a second; ghostBot: the test bot, if attached
 }
 function gameUpdatePost() {
   // Fit the 16 x 9 arena in the window, whatever its shape.
@@ -107,6 +107,8 @@ Object.defineProperty(window, "game", { value: Object.freeze({
   get screen() { return loop.screen; }, get score() { return score ?? 0; }, get best() { return loop.best; },
   get lives() { return lives ?? LIVES; }, get timeLeft() { return timeLeft ?? ROUND_S; }, get level() { return 1; },
   get player() { return ship ? { x: +ship.x.toFixed(3), y: +ship.y.toFixed(3) } : null; }, get meteors() { return meteors?.length ?? 0; },
+  get meteorList() { return (meteors ?? []).map((m) => ({ x: +m.x.toFixed(2), y: +m.y.toFixed(2), r: +m.r.toFixed(2), v: +m.v.toFixed(2) })); },
+  get arena() { return { w: ARENA.x, h: ARENA.y }; },
   get frames() { return frames; }, get ready() { return ready; },
   get muted() { return sound.muted; }, get sounds() { return sound.played; }, get soundLevels() { return sound.levels(); },
 }) });

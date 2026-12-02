@@ -3,6 +3,7 @@
 import * as Phaser from "phaser";
 import { createLoop, mulberry32, ROUND } from "./loop.js";
 import { createSound } from "./sound.js";
+import { createInput } from "./input.js";
 
 // ---- tuning ----
 const W = 540, H = 960;               // the game's own size; Phaser scales it to fit the window
@@ -22,6 +23,8 @@ const sound = createSound({ saveKey: "coin-catch-sound-v1", effects: {
   over: [, , 400, .04, .3, .5, 1, .5, -3, , , , , , , , .1],
 } });
 
+const input = createInput();
+let stats = { caught: 0, missed: 0 };
 let rng, score, lives, coins, spawnIn, elapsed, timeLeft, basketX, targetX, frames = 0, ready = false;
 const held = { left: false, right: false };
 const hud = (id, text) => { const el = document.getElementById(id); if (el.textContent !== text) el.textContent = text; };
@@ -31,7 +34,7 @@ const loop = createLoop({
   onStart() {
     rng = mulberry32(1);
     score = 0; lives = LIVES; spawnIn = 0.4; elapsed = 0; timeLeft = ROUND;
-    basketX = W / 2; targetX = null;
+    basketX = W / 2; targetX = null; stats = { caught: 0, missed: 0 };
     for (const c of coins || []) c.shape.destroy();
     coins = [];
     sound.play("start");
@@ -62,8 +65,8 @@ function step(dt, scene) {
     if (caught || c.y - COIN_R > H) {
       c.shape.destroy();
       coins.splice(i, 1);
-      if (caught) { score++; sound.play("coin"); }
-      else if (--lives <= 0) return loop.end(score, "Game over", `You caught ${score}.`);
+      if (caught) { score++; stats.caught++; sound.play("coin"); }
+      else if (stats.missed++, --lives <= 0) return loop.end(score, "Game over", `You caught ${score}.`);
       else sound.play("miss");
     }
   }
@@ -79,19 +82,17 @@ class Play extends Phaser.Scene {
     this.cameras.main.setBackgroundColor("#1b2433");
     this.basket = this.add.rectangle(W / 2, BASKET.y, BASKET.w, BASKET.h, 0x4fb3ff);
     this.ground = this.add.rectangle(W / 2, H - 20, W, 4, 0x2f3d55);
-    const keys = this.input.keyboard.addKeys("LEFT,RIGHT,A,D");
-    this.keys = keys;
     const aim = (p) => { if (loop.screen === "playing") targetX = p.worldX; };
     this.input.on("pointerdown", aim);
     this.input.on("pointermove", (p) => { if (p.isDown) aim(p); });
     this.acc = 0;
   }
   update(_time, delta) {
-    held.left = this.keys.LEFT.isDown || this.keys.A.isDown;
-    held.right = this.keys.RIGHT.isDown || this.keys.D.isDown;
+    held.left = input.any("ArrowLeft", "KeyA");   // keys are read by src/input.js, not Phaser, so a test bot's keys work too
+    held.right = input.any("ArrowRight", "KeyD");
     if (loop.screen === "playing") {
       this.acc += Math.min(delta / 1000, 0.25);
-      while (this.acc >= STEP && loop.screen === "playing") { step(STEP, this); this.acc -= STEP; }
+      while (this.acc >= STEP && loop.screen === "playing") { globalThis.ghostBot?.(); step(STEP, this); this.acc -= STEP; } // ghostBot: the test bot, if attached
       for (const c of coins) c.shape.setPosition(c.x, c.y);
       this.basket.x = basketX;
       if (!REDUCED_MOTION) this.basket.y = BASKET.y + Math.sin(elapsed * 10) * (held.left || held.right ? 2 : 0);
@@ -119,6 +120,7 @@ Object.defineProperty(window, "game", { value: Object.freeze({
   get screen() { return loop.screen; }, get score() { return score ?? 0; }, get best() { return loop.best; },
   get lives() { return lives ?? LIVES; }, get timeLeft() { return timeLeft ?? null; }, get level() { return 1; },
   get player() { return { x: basketX ?? W / 2, y: BASKET.y }; }, get coins() { return coins?.length ?? 0; },
+  get coinList() { return (coins ?? []).map((c) => ({ x: Math.round(c.x), y: Math.round(c.y) })); }, get stats() { return { ...stats }; },
   get frames() { return frames; }, get ready() { return ready; }, get size() { return { w: W, h: H }; },
   get muted() { return sound.muted; }, get sounds() { return sound.played; }, get soundLevels() { return sound.levels(); },
 }) });
