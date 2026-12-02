@@ -62,10 +62,8 @@ function step(dt) {
   if (timeLeft === 0) loop.end(score, "You made it", `${ROUND_S} s without losing every life.`);
 }
 
-let acc = 0;
 function gameUpdate() {
   if (loop.screen === "playing") step(STEP);   // LittleJS calls this at a fixed 60 per second
-  acc = 0;
 }
 function gameUpdatePost() {
   // Fit the 16 x 9 arena in the window, whatever its shape.
