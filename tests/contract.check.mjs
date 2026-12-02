@@ -4,62 +4,16 @@
 //   node tests/contract.check.mjs phaser
 // No CDN access (a sandbox)? Also npm install --no-save --no-package-lock phaser@4.2.1 littlejsengine@1.31.2:
 // the engine is then served from node_modules (only the exact pinned version).
-import { chromium } from "playwright";
-import http from "node:http";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { start, g, press, screenIs } from "./lib.mjs";
 
-const ROOT = path.resolve(".");
 const FOLDER = process.argv[2];
 const OUT = path.join("test-results", FOLDER);
 await mkdir(OUT, { recursive: true });
 const checks = [];
 const record = (check, ok, detail) => { checks.push({ check, ok }); console.log(`${ok ? "PASS" : "FAIL"}: ${check}: ${detail}`); };
-
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm" };
-const server = http.createServer(async (req, res) => {
-  try {
-    let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
-    if (p.endsWith("/")) p += "index.html";
-    const file = path.join(ROOT, p);
-    if (file !== ROOT && !file.startsWith(ROOT + path.sep)) throw new Error("outside"); // not a sibling folder with the same prefix
-    res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream" });
-    res.end(await readFile(file));
-  } catch { res.writeHead(404); res.end(); }
-});
-await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const URL_ = `http://127.0.0.1:${server.address().port}/${FOLDER}/index.html`;
-
-// Serve the pinned engine from node_modules when that exact version is installed (offline machines).
-const html = await readFile(path.join(ROOT, FOLDER, "index.html"), "utf8");
-const pin = html.match(/cdn\.jsdelivr\.net\/npm\/(@?[\w.-]+)@([\d.]+)\//);
-let local = null;
-if (pin) {
-  try {
-    const pkg = JSON.parse(await readFile(path.join(ROOT, "node_modules", pin[1], "package.json"), "utf8"));
-    if (pkg.version === pin[2]) local = path.join(ROOT, "node_modules", pin[1]);
-  } catch { /* use the CDN */ }
-}
-
-const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
-async function open(view, query = "") {
-  const context = await browser.newContext({ viewport: view.size, hasTouch: view.touch, isMobile: view.touch });
-  if (local) await context.route(new RegExp(`^https://cdn\\.jsdelivr\\.net/npm/${pin[1]}@[^/]+/`), (r) => r.fulfill({
-    path: path.join(local, new URL(r.request().url()).pathname.replace(/^\/npm\/[^/]+@[^/]+\//, "")), contentType: "text/javascript" }));
-  const page = await context.newPage();
-  const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
-  await page.goto(URL_ + query, { waitUntil: "load" });
-  const ready = await page.waitForFunction(() => window.game?.ready === true, null, { timeout: 20000 }).then(() => true, () => false);
-  return { context, page, errors, ready };
-}
-const g = (page) => page.evaluate(() => JSON.parse(JSON.stringify({ ...Object.fromEntries(Object.entries(Object.getOwnPropertyDescriptors(window.game)).map(([k]) => [k, window.game[k]])) })));
-const press = async (page, name, touch) => {
-  const b = page.getByRole("button", { name, exact: true }).filter({ visible: true }).first();
-  if (touch) await b.tap({ timeout: 5000 }); else await b.click({ timeout: 5000 });
-};
-const screenIs = (page, s, ms = 5000) => page.waitForFunction((x) => window.game.screen === x, s, { timeout: ms }).then(() => true, () => false);
+const { open, close } = await start(FOLDER);
 
 for (const view of [{ name: "phone", size: { width: 390, height: 844 }, touch: true }, { name: "computer", size: { width: 1280, height: 800 }, touch: false }]) {
   const v = view.name;
@@ -95,7 +49,9 @@ for (const view of [{ name: "phone", size: { width: 390, height: 844 }, touch: t
   const a0 = await g(page);
   await page.waitForTimeout(700);
   const a1 = await g(page);
-  record(`the run advances (${v})`, a1.frames > a0.frames && (a1.timeLeft !== a0.timeLeft || a1.score !== a0.score || a1.coins !== a0.coins || a1.meteors !== a0.meteors),
+  // Something in the game's own state moved (time, score, enemies...), not only the frame counter.
+  const state = (x) => JSON.stringify({ ...x, frames: 0, ready: 0, soundLevels: 0, sounds: 0 });
+  record(`the run advances (${v})`, a1.frames > a0.frames && state(a0) !== state(a1),
     `frames ${a0.frames} -> ${a1.frames}, time ${a0.timeLeft} -> ${a1.timeLeft}`);
 
   await press(page, "Pause", view.touch);
@@ -167,8 +123,7 @@ for (const view of [{ name: "phone", size: { width: 390, height: 844 }, touch: t
   await context.close();
 }
 
-await browser.close();
-server.close();
+await close();
 await writeFile(path.join(OUT, "results.json"), JSON.stringify(checks, null, 2));
 const failed = checks.filter((c) => !c.ok).length;
 console.log(failed ? `\n${failed} of ${checks.length} checks FAILED (${FOLDER})` : `\nAll ${checks.length} checks passed (${FOLDER})`);

@@ -10,11 +10,11 @@ concurrency:
 jobs:
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        starter: [phaser, littlejs]
+        starter: [phaser, littlejs, platformer, tower-defense, match3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,6 +38,8 @@ jobs:
           key: starters-browser-${{ runner.os }}-playwright-1.58.2
       - name: Game loop contract (${{ matrix.starter }})
         run: node tests/contract.check.mjs ${{ matrix.starter }}
+      - name: Genre rules and a playtest by the bot, with a balance report (${{ matrix.starter }})
+        run: node tests/genre.check.mjs ${{ matrix.starter }}
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4
