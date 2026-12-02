@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        starter: [phaser, littlejs, platformer, tower-defense, match3]
+        starter: [phaser, littlejs, platformer, tower-defense, match3, action, run-gun]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,6 +60,28 @@ jobs:
           name: screenshots-${{ matrix.starter }}
           path: test-results/
 
+  # The starters' shared files (loop, sound, the action core) must be the same in every folder that has them.
+  shared:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Shared files are identical
+        run: node tests/shared.check.mjs
+      - name: A new repository from an action starter renames every save slot and keeps only its own CI job
+        run: |
+          node tools/new-game.mjs --from action --name test-blade --title "Test Blade" --repo "$RUNNER_TEMP/test-blade"
+          cd "$RUNNER_TEMP/test-blade"
+          grep -q 'SLUG = "test-blade"' test-blade/src/main.js
+          if grep -q 'arc-blade' test-blade/src/main.js; then echo "an arc-blade save slot is left"; exit 1; fi
+          grep -q 'starter: \[test-blade\]' .github/workflows/checks.yml
+          if grep -q 'new-game.mjs --from\|shared.check' .github/workflows/checks.yml; then echo "a job for the starters is left"; exit 1; fi
+
   # A new game made with tools/new-game.mjs, in a repository of its own, must pass every check as it is made.
   new-game:
     runs-on: ubuntu-24.04
@@ -88,4 +110,5 @@ jobs:
           ln -s "$GITHUB_WORKSPACE/node_modules" node_modules
           grep -q '"cave-run-save-v1"' cave-run/src/main.js
           grep -q 'starter: \[cave-run\]' .github/workflows/checks.yml
+          if grep -q 'new-game.mjs --from' .github/workflows/checks.yml; then echo "the new-game job was copied"; exit 1; fi
           for c in contract genre publish quality; do node tests/$c.check.mjs cave-run || exit 1; done

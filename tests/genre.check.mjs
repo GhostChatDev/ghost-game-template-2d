@@ -174,7 +174,153 @@ if (GENRE === "catch" || GENRE === "dodge") {
   record("idle: doing nothing does not win", idle.lives < 3 || idle.score < (GENRE === "catch" ? 10 : 30), `idle score ${idle.score}, lives ${idle.lives}`);
 }
 
-if (!["platformer", "tower-defense", "match3", "catch", "dodge"].includes(GENRE)) record("genre", false, `no genre checks for "${GENRE}" (ghost.json): add a block to tests/genre.check.mjs and a bot`);
+// ---- the action starters (ghost.json "pack": "action"): helpers, the look button, a closed stage ----
+// Waits counted in game time (fixed rule steps), so a slow machine holds keys for the same game time as a fast one.
+const steps = (page) => page.evaluate(() => window.game.steps);
+const wait = async (page, ms) => {
+  const want = (await steps(page)) + Math.round(ms * 60 / 1000);
+  await page.waitForFunction((n) => window.game.steps >= n || window.game.screen !== "playing", want, { timeout: ms * 20 + 5000 });
+};
+const play = async (query = "") => { const o = await open(undefined, query); await press(o.page, "Play", false); await wait(o.page, 200); return o; };
+if (META.pack === "action") {
+  // The look button changes the picture and nothing else, and the choice is saved.
+  const { context, page, ready, errors } = await open(undefined, "?look=pixel");
+  if (!ready) { record("loads", false, `not ready: ${errors.slice(0, 2).join("; ")}`); await context.close(); await close(); process.exit(1); }
+  const a = await page.screenshot(), lookA = (await g(page)).look;
+  await page.locator('button[data-action="look"]').first().click();
+  await page.waitForTimeout(400);
+  const b = await page.screenshot(), s = await g(page);
+  await page.goto(page.url().split("?")[0]); await page.waitForFunction(() => window.game?.ready);   // no ?look= this time
+  const kept = (await g(page)).look;
+  await context.close();
+  record("look: Pixel and Painted, saved", lookA === "pixel" && s.look === "painted" && kept === "painted" && !a.equals(b) && s.screen === "title",
+    `${lookA} -> ${s.look} (picture changed: ${!a.equals(b)}), after a reload: ${kept}`);
+}
+
+if (GENRE === "action") {
+  // The stage text: one start, one boss, closed at both ends, the boss door where the game says.
+  const s0 = await (async () => { const { context, page } = await open(); const s = await g(page); await context.close(); return s; })();
+  const map = s0.map, n = (ch) => map.join("").split(ch).length - 1;
+  const closed = map.every((r) => r.length === map[0].length && r[0] === "#" && r.at(-1) === "#");
+  const doorOk = s0.door && s0.door.rows.every((r) => map[r][s0.door.c] === " ") && map[s0.door.rows[0] - 1][s0.door.c] === "#";
+  record("stage: well formed", closed && n("P") === 1 && n("K") === 1 && doorOk,
+    `${map.length} rows of ${map[0].length}; closed ${closed}; start ${n("P")}, boss ${n("K")}; boss door open at column ${s0.door?.c}: ${doorOk}; ${s0.enemies.length} enemies, ${n("o")} crystals, ${n("C")} checkpoints`);
+
+  // Jump: a held jump goes about 3.5 tiles high, a tap clearly lower.
+  {
+    // Held: Space down for the whole jump. Tapped: down and up before the next step (the jump is cut at once).
+    const peak = async (held) => {
+      const { context, page } = await play();
+      const y0 = (await g(page)).player.y, s0 = await steps(page);
+      if (held) await page.keyboard.down("Space"); else await page.keyboard.press("Space");
+      let top = y0;
+      for (let k = 0; k < 400; k++) {
+        const [n, y] = await page.evaluate(() => [window.game.steps, window.game.player.y]);
+        top = Math.min(top, y);
+        if (n >= s0 + 50) break;
+      }
+      await page.keyboard.up("Space");
+      await context.close();
+      return y0 - top;
+    };
+    const full = await peak(true), tap = await peak(false);
+    record("move: a held jump clears 3 tiles, a tap jumps lower", full >= 48 && full <= 70 && tap < full * 0.7, `held ${full.toFixed(0)} px (3 tiles is 48), tapped ${tap.toFixed(0)} px`);
+  }
+
+  // Dash, slash and the charged shot.
+  {
+    const { context, page } = await play();
+    await page.keyboard.press("KeyK"); await wait(page, 80);
+    const d = (await g(page)).player;
+    await wait(page, 400);
+    await page.keyboard.press("KeyJ"); await wait(page, 60);
+    const a = (await g(page)).player;
+    await wait(page, 500);
+    await page.keyboard.down("KeyL"); await wait(page, 1100);
+    const charged = (await g(page)).player.charge;
+    await page.keyboard.up("KeyL"); await wait(page, 50);
+    const s = await g(page);
+    await context.close();
+    record("move: dash, slash and a charged shot", d.state === "dash" && Math.abs(d.vx) >= 250 && a.attacking && charged >= 0.9 && s.moves.bigshot === 1 && s.moves.shoot === 1,
+      `dash: ${d.state} at ${d.vx} px/s; slash: attacking ${a.attacking}; charge ${charged} s, then shots: ${s.moves.shoot ?? 0} small, ${s.moves.bigshot ?? 0} charged`);
+  }
+
+  // Wall jump: run into the wall left of the start, jump, keep pushing into it, jump again off it.
+  {
+    const { context, page } = await play();
+    await page.keyboard.down("ArrowLeft"); await wait(page, 900);
+    await page.keyboard.down("Space"); await wait(page, 250);
+    const onWall = (await g(page)).player.wall;
+    await page.keyboard.up("Space"); await page.keyboard.press("Space"); await wait(page, 60);
+    const s = await g(page);
+    await page.keyboard.up("ArrowLeft");
+    await context.close();
+    record("move: wall jump", onWall === -1 && s.moves.walljump === 1 && s.player.vx > 0, `against the wall: ${onWall}; wall jumps ${s.moves.walljump ?? 0}, then moving ${s.player.vx > 0 ? "away from it" : "not away"} (vx ${s.player.vx})`);
+  }
+
+  // The bot plays the stage: it must beat the boss, and the stage must ask for the moves (wall jumps, dashes, fights).
+  const runs = await playtest(1, 240, "", (e) => ({ won: e.won, rank: e.rank, score: e.score, lives: e.lives, gameSeconds: +(300 - e.timeLeft).toFixed(1),
+    kills: `${e.stats.kills}`, damage: e.stats.damage, walljumps: e.moves.walljump ?? 0, dashes: e.moves.dash ?? 0, reflects: e.moves.reflect ?? 0, hurt: e.hurtLog.join("; ") }));
+  record("bot: beats the stage and the boss", runs.every((r) => r.won && !r.errors), runs.map((r) => `run ${r.run}: ${r.won ? `won, rank ${r.rank}` : "LOST"} in ${r.gameSeconds} s game time, ${r.lives} lives left, ${r.damage} damage${r.botError ? `, bot error ${r.botError}` : ""}`).join("; "));
+  record("bot: the stage asks for the moves", runs.every((r) => r.walljumps >= 3 && +r.kills >= 8), runs.map((r) => `${r.walljumps} wall jumps (at least 3), ${r.kills} kills (at least 8), ${r.dashes} dashes`).join("; "));
+}
+
+if (GENRE === "run-gun") {
+  // The stage text: one start, one tank, closed at both ends, hostages and crates to find.
+  const s0 = await (async () => { const { context, page } = await open(); const s = await g(page); await context.close(); return s; })();
+  const map = s0.map, n = (ch) => map.join("").split(ch).length - 1;
+  const closed = map.every((r) => r.length === map[0].length && r[0] === "#" && r.at(-1) === "#");
+  record("stage: well formed", closed && n("P") === 1 && n("K") === 1 && n("H") >= 3 && n("w") >= 2,
+    `${map.length} rows of ${map[0].length}; closed ${closed}; start ${n("P")}, tank ${n("K")}; ${n("H")} hostages, ${n("w")} crates, ${s0.enemies.length} enemies`);
+
+  // Eight-way aim: Up fires straight up, Up with Right on a diagonal; Down on the ground crouches (lower, still).
+  {
+    const { context, page } = await play();
+    const shotAt = async (keys) => {
+      for (const k of keys) await page.keyboard.down(k);
+      await wait(page, 120);
+      await page.keyboard.press("KeyJ"); await wait(page, 50);
+      const s = await g(page);
+      for (const k of keys) await page.keyboard.up(k);
+      await wait(page, 300);
+      return s.shots.filter((x) => x.from === "player").at(-1);
+    };
+    const upShot = await shotAt(["ArrowUp"]), diag = await shotAt(["ArrowUp", "ArrowRight"]);
+    await page.keyboard.down("ArrowDown"); await wait(page, 150);
+    const c = (await g(page)).player;
+    await page.keyboard.up("ArrowDown");
+    await context.close();
+    record("move: aim eight ways, crouch", upShot && Math.abs(upShot.vx) < 1 && upShot.vy < 0 && diag && diag.vx > 0 && diag.vy < 0 && c.crouch && c.h < 20 && Math.abs(c.vx) < 1,
+      `up: (${upShot?.vx}, ${upShot?.vy}); up-right: (${diag?.vx}, ${diag?.vy}); crouched ${c.crouch}, ${c.h} px tall, moving ${c.vx}`);
+  }
+
+  // The first crate gives the spread gun (three shots a pull) and a grenade blows up where it lands.
+  {
+    const { context, page } = await play();
+    await page.keyboard.down("ArrowRight");
+    await page.waitForFunction(() => window.game.weapon.name !== "pistol" || window.game.player.x > 260 || window.game.screen !== "playing", null, { timeout: 30000 }).catch(() => {});
+    await page.keyboard.up("ArrowRight");
+    const w = (await g(page)).weapon;
+    const before = (await g(page)).stats.shots;
+    await page.keyboard.press("KeyJ"); await wait(page, 30);
+    const s = await g(page);
+    const three = s.shots.filter((x) => x.from === "player").length;
+    const g0 = s.grenades;
+    await page.keyboard.press("KeyK"); await wait(page, 1500);
+    const e = await g(page);
+    await context.close();
+    record("weapons: a crate's spread gun and a grenade", w.name === "spread" && three === 3 && e.stats.shots === before + 1 && e.grenades === g0 - 1 && e.moves.boom === 1,
+      `crate gave: ${w.name} (${w.ammo} rounds); one pull: ${three} shots; grenades ${g0} -> ${e.grenades}, blasts ${e.moves.boom ?? 0}`);
+  }
+
+  // The bot plays the stage: it must destroy the tank, free hostages on the way, and use grenades.
+  const runs = await playtest(1, 240, "", (e) => ({ won: e.won, score: e.score, lives: e.lives, gameSeconds: +(300 - e.timeLeft).toFixed(1),
+    kills: e.stats.kills, freed: e.freed, grenades: e.moves.throw ?? 0, damage: e.stats.damage, hurt: e.hurtLog.join("; ") }));
+  record("bot: destroys the tank", runs.every((r) => r.won && !r.errors), runs.map((r) => `run ${r.run}: ${r.won ? "won" : "LOST"} in ${r.gameSeconds} s game time, ${r.lives} lives left, ${r.damage} damage${r.botError ? `, bot error ${r.botError}` : ""}`).join("; "));
+  record("bot: the stage asks for the moves", runs.every((r) => r.freed >= 3 && r.grenades >= 2 && r.kills >= 10), runs.map((r) => `${r.freed} hostages freed (at least 3), ${r.grenades} grenades (at least 2), ${r.kills} kills (at least 10)`).join("; "));
+}
+
+if (!["platformer", "tower-defense", "match3", "catch", "dodge", "action", "run-gun"].includes(GENRE)) record("genre", false, `no genre checks for "${GENRE}" (ghost.json): add a block to tests/genre.check.mjs and a bot`);
 
 await close();
 await writeFile(path.join(OUT, "genre.json"), JSON.stringify({ checks, balance }, null, 2));
