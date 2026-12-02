@@ -15,8 +15,9 @@ export async function start(folder) {
       if (p.endsWith("/")) p += "index.html";
       const file = path.join(ROOT, p);
       if (file !== ROOT && !file.startsWith(ROOT + path.sep)) throw new Error("outside"); // not a sibling folder with the same prefix
+      const data = await readFile(file);            // read first: a missing file is a 404, not a crash
       res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream" });
-      res.end(await readFile(file));
+      res.end(data);
     } catch { res.writeHead(404); res.end(); }
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));

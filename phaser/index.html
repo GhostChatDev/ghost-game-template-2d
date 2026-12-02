@@ -4,7 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Coin Catch — Phaser starter</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="theme-color" content="#2f6fde">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
     { "imports": { "phaser": "https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.esm.min.js" } }
@@ -25,5 +28,6 @@
     <button type="button" data-action="again">Play again</button></section>
   <div id="game" role="img" aria-label="Coins fall from the top; a basket at the bottom catches them."></div>
   <script type="module" src="src/main.js"></script>
+  <script type="module" src="src/offline.js"></script>
 </body>
 </html>

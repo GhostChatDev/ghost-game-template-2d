@@ -31,12 +31,25 @@ No build step: each engine comes from one pinned import map entry. Pages need a 
    bass, an arpeggio and hats are enough) so each game has its own music.
 3. Add a field to `window.game` for anything a check needs (enemies, level), and run the checks.
 
+## Publish a game
+
+- **On the web:** any static host serves a folder as it is (GitHub Pages: Settings, Pages, deploy from `main`, root;
+  each game is then at `/<folder>/`). No build. (Pages on a private repository needs a paid GitHub plan.)
+- **On a phone:** open it once, then "Install app" (Android, Chrome) or Share, "Add to Home Screen" (iPhone). It opens
+  full screen and, after that first visit, plays with no network.
+- **On itch.io or a USB stick:** `node tools/package.mjs <folder>` writes `dist/<folder>.zip` with the engine inside,
+  so it runs with no internet. Upload it to itch.io as an HTML game. CI builds every game's zip on each push
+  (artifacts `zip-<folder>`).
+- Your own icon: edit `<folder>/icons/icon.svg`, then `node tools/icons.mjs <folder>`; the name and colours are in
+  `<folder>/manifest.webmanifest`.
+
 ## Checks
 
 ```sh
 npm install --no-save --no-package-lock playwright@1.58.2 && npx playwright install chromium
 node tests/contract.check.mjs phaser
 node tests/contract.check.mjs littlejs
+node tests/publish.check.mjs phaser      # installs, plays offline, the zip runs with no internet
 ```
 
 **Genre checks and playtests** (`node tests/genre.check.mjs <folder>`): each game's own rules (a held jump clears 3
