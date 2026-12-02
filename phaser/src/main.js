@@ -1,0 +1,111 @@
+// Coin Catch: a Phaser 4 starter that follows the game loop contract (src/loop.js).
+// Phaser draws and reads input; the rules run in step(dt) at a fixed 1/60 s, only while playing.
+import * as Phaser from "phaser";
+import { createLoop, mulberry32, ROUND } from "./loop.js";
+
+// ---- tuning ----
+const W = 540, H = 960;               // the game's own size; Phaser scales it to fit the window
+const BASKET = { w: 130, h: 26, y: 880, speed: 620 };
+const COIN_R = 22;
+const SPAWN_EVERY = 0.75;             // seconds between coins at the start; it shrinks as the score grows
+const FALL_SPEED = 260;               // pixels per second at the start
+const LIVES = 3;
+const STEP = 1 / 60;
+const REDUCED_MOTION = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+let rng, score, lives, coins, spawnIn, elapsed, timeLeft, basketX, targetX, frames = 0, ready = false;
+const held = { left: false, right: false };
+const hud = (id, text) => { const el = document.getElementById(id); if (el.textContent !== text) el.textContent = text; };
+
+const loop = createLoop({
+  saveKey: "coin-catch-save-v1",
+  onStart() {
+    rng = mulberry32(1);
+    score = 0; lives = LIVES; spawnIn = 0.4; elapsed = 0; timeLeft = ROUND;
+    basketX = W / 2; targetX = null;
+    for (const c of coins || []) c.shape.destroy();
+    coins = [];
+  },
+});
+
+function step(dt, scene) {
+  // Basket: keys move it; a drag or tap sets where it should go.
+  const dir = (held.right ? 1 : 0) - (held.left ? 1 : 0);
+  if (dir) targetX = null;
+  if (dir) basketX += dir * BASKET.speed * dt;
+  else if (targetX !== null) basketX += Math.sign(targetX - basketX) * Math.min(Math.abs(targetX - basketX), BASKET.speed * dt);
+  basketX = Phaser.Math.Clamp(basketX, BASKET.w / 2, W - BASKET.w / 2);
+  // Coins.
+  elapsed += dt;
+  spawnIn -= dt;
+  if (spawnIn <= 0) {
+    spawnIn = Math.max(0.35, SPAWN_EVERY - score * 0.01);
+    const x = COIN_R + rng() * (W - 2 * COIN_R);
+    coins.push({ x, y: -COIN_R, shape: scene.add.circle(x, -COIN_R, COIN_R, 0xf2b705) });
+  }
+  const speed = FALL_SPEED + score * 6;
+  for (let i = coins.length - 1; i >= 0; i--) {   // backwards: removing a coin never skips the next one
+    const c = coins[i];
+    c.y += speed * dt;
+    const caught = c.y + COIN_R >= BASKET.y - BASKET.h / 2 && c.y - COIN_R <= BASKET.y + BASKET.h / 2 && Math.abs(c.x - basketX) <= BASKET.w / 2 + COIN_R * 0.5;
+    if (caught || c.y - COIN_R > H) {
+      c.shape.destroy();
+      coins.splice(i, 1);
+      if (caught) score++;
+      else if (--lives <= 0) return loop.end(score, "Game over", `You caught ${score}.`);
+    }
+  }
+  if (timeLeft !== null) {
+    timeLeft = Math.max(0, timeLeft - dt);
+    if (timeLeft === 0) return loop.end(score, "Time's up", `You caught ${score}.`);
+  }
+}
+
+class Play extends Phaser.Scene {
+  constructor() { super("play"); }
+  create() {
+    this.cameras.main.setBackgroundColor("#1b2433");
+    this.basket = this.add.rectangle(W / 2, BASKET.y, BASKET.w, BASKET.h, 0x4fb3ff);
+    this.ground = this.add.rectangle(W / 2, H - 20, W, 4, 0x2f3d55);
+    const keys = this.input.keyboard.addKeys("LEFT,RIGHT,A,D");
+    this.keys = keys;
+    const aim = (p) => { if (loop.screen === "playing") targetX = p.worldX; };
+    this.input.on("pointerdown", aim);
+    this.input.on("pointermove", (p) => { if (p.isDown) aim(p); });
+    this.acc = 0;
+  }
+  update(_time, delta) {
+    held.left = this.keys.LEFT.isDown || this.keys.A.isDown;
+    held.right = this.keys.RIGHT.isDown || this.keys.D.isDown;
+    if (loop.screen === "playing") {
+      this.acc += Math.min(delta / 1000, 0.25);
+      while (this.acc >= STEP && loop.screen === "playing") { step(STEP, this); this.acc -= STEP; }
+      for (const c of coins) c.shape.setPosition(c.x, c.y);
+      this.basket.x = basketX;
+      if (!REDUCED_MOTION) this.basket.y = BASKET.y + Math.sin(elapsed * 10) * (held.left || held.right ? 2 : 0);
+    } else this.acc = 0;
+    hud("score", `Score: ${score ?? 0}`);
+    hud("lives", timeLeft !== null && timeLeft !== undefined ? `Lives: ${lives ?? LIVES} · Time: ${Math.ceil(timeLeft)}` : `Lives: ${lives ?? LIVES}`);
+    hud("best", `Best: ${loop.best}`);
+    frames++;
+    ready = true;
+  }
+}
+
+new Phaser.Game({
+  type: Phaser.AUTO,
+  parent: "game",
+  width: W,
+  height: H,
+  backgroundColor: "#1b2433",
+  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+  scene: [Play],
+});
+
+// Read-only debug output for the checks (and the Ghost Screenshots play test, which reads window.game).
+Object.defineProperty(window, "game", { value: Object.freeze({
+  get screen() { return loop.screen; }, get score() { return score ?? 0; }, get best() { return loop.best; },
+  get lives() { return lives ?? LIVES; }, get timeLeft() { return timeLeft ?? null; }, get level() { return 1; },
+  get player() { return { x: basketX ?? W / 2, y: BASKET.y }; }, get coins() { return coins?.length ?? 0; },
+  get frames() { return frames; }, get ready() { return ready; }, get size() { return { w: W, h: H }; },
+}) });
