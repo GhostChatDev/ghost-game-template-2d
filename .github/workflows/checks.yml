@@ -28,7 +28,7 @@ jobs:
           key: starters-browser-${{ runner.os }}-playwright-1.58.2
       - name: Install a real browser
         run: |
-          npm install --no-save --no-package-lock playwright@1.58.2
+          npm install --no-save --no-package-lock playwright@1.58.2 axe-core@4.14.1
           npx playwright install --with-deps chromium
       - name: Keep the browser for the next check
         if: steps.browser-cache.outputs.cache-hit != 'true'
@@ -42,6 +42,8 @@ jobs:
         run: node tests/genre.check.mjs ${{ matrix.starter }}
       - name: Publish checks (installs, plays offline, the zip runs with no internet) (${{ matrix.starter }})
         run: node tests/publish.check.mjs ${{ matrix.starter }}
+      - name: Quality (accessibility on every screen, keyboard only, reduced motion, size, freezes, memory) (${{ matrix.starter }})
+        run: node tests/quality.check.mjs ${{ matrix.starter }}
       - name: The zip for itch.io or any static host
         run: node tools/package.mjs ${{ matrix.starter }} --out dist
       - name: Keep the zip (download it from this run)
@@ -55,3 +57,31 @@ jobs:
         with:
           name: screenshots-${{ matrix.starter }}
           path: test-results/
+
+  # A new game made with tools/new-game.mjs, in a repository of its own, must pass every check as it is made.
+  new-game:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Reuse the browser from earlier checks
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: starters-browser-${{ runner.os }}-playwright-1.58.2
+      - name: Install a real browser
+        run: |
+          npm install --no-save --no-package-lock playwright@1.58.2 axe-core@4.14.1
+          npx playwright install --with-deps chromium
+      - name: Make "Cave Run" from the platformer, as a new repository
+        run: node tools/new-game.mjs --from platformer --name cave-run --title "Cave Run" --repo "$RUNNER_TEMP/cave-run"
+      - name: Every check, inside the new repository
+        working-directory: ${{ runner.temp }}/cave-run
+        run: |
+          ln -s "$GITHUB_WORKSPACE/node_modules" node_modules
+          grep -q '"cave-run-save-v1"' cave-run/src/main.js
+          grep -q 'starter: \[cave-run\]' .github/workflows/checks.yml
+          for c in contract genre publish quality; do node tests/$c.check.mjs cave-run || exit 1; done

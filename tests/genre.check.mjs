@@ -1,6 +1,6 @@
 // Genre checks for the genre starters: the rules that make each genre work, and a playtest by its bot
 // (tests/bots/<folder>.js) with a short balance report. Writes test-results/<folder>/genre.json.
-//   node tests/genre.check.mjs platformer|tower-defense|match3
+//   node tests/genre.check.mjs <folder>     (<folder>/ghost.json: { "genre", "bot" })
 import { mkdir, writeFile, readFile } from "node:fs/promises";
 import path from "node:path";
 import { start, g, press, screenIs, runBot } from "./lib.mjs";
@@ -11,6 +11,9 @@ await mkdir(OUT, { recursive: true });
 const checks = [];
 const record = (check, ok, detail) => { checks.push({ check, ok, detail }); console.log(`${ok ? "PASS" : "FAIL"}: ${check}: ${detail}`); };
 const { open, close } = await start(FOLDER);
+// <folder>/ghost.json says which genre's checks apply and which bot plays it (a copy keeps its genre's checks).
+const META = JSON.parse(await readFile(path.join(FOLDER, "ghost.json"), "utf8").catch(() => "{}"));
+const GENRE = META.genre ?? FOLDER, BOT = META.bot ?? FOLDER;
 const balance = [];
 
 // The bot plays RUNS full runs; every run must reach its goal, and the report says how close each one was.
@@ -20,7 +23,7 @@ async function playtest(runs, seconds, query, summary) {
     if (!ready) { record(`bot run ${i}`, false, "not ready"); await context.close(); continue; }
     await press(page, "Play", false);
     const t0 = Date.now();
-    const botError = await runBot(page, FOLDER, seconds);
+    const botError = await runBot(page, BOT, seconds);
     const end = await g(page);
     const row = { run: i, seconds: +((Date.now() - t0) / 1000).toFixed(1), ...summary(end), errors: errors.length + (botError ? 1 : 0) };
     balance.push(row);
@@ -31,7 +34,7 @@ async function playtest(runs, seconds, query, summary) {
   return balance;
 }
 
-if (FOLDER === "platformer") {
+if (GENRE === "platformer") {
   // The level text itself.
   const level = (await readFile(path.join(FOLDER, "src", "level.js"), "utf8")).match(/LEVEL = \[([\s\S]*?)\];/)[1].match(/"([^"]*)"/g).map((s) => s.slice(1, -1));
   const count = (ch) => level.join("").split(ch).length - 1;
@@ -64,7 +67,7 @@ if (FOLDER === "platformer") {
   record("bot: the level is not trivial", runs.every((r) => r.jumps >= 8), `jumps per run: ${runs.map((r) => r.jumps).join(", ")} (at least 8)`);
 }
 
-if (FOLDER === "tower-defense") {
+if (GENRE === "tower-defense") {
   // Building: a tap on grass builds and costs gold; a tap on the road builds nothing.
   {
     const { context, page } = await open();
@@ -100,7 +103,7 @@ if (FOLDER === "tower-defense") {
   record("bot: it is not a walkover", runs.every((r) => r.leaks >= 1 || r.lives < 10), `leaks ${runs.map((r) => r.leaks).join(", ")} (want at least one: a perfect bot run means the waves are too easy)`);
 }
 
-if (FOLDER === "match3") {
+if (GENRE === "match3") {
   // Board rules, computed here from window.game.board (digits, one row per string; the same rules as the game).
   const matchCount = (b) => {
     let n = 0;
@@ -155,7 +158,7 @@ if (FOLDER === "match3") {
     `${r.swaps} swaps (a move every ~1.5 s), ${r.refused} refused, score ${r.score}, ${r.cleared} gems, longest chain ${r.bestChain}, ${r.shuffles} reshuffles${r.botError ? `, bot error ${r.botError}` : ""}`);
 }
 
-if (FOLDER === "phaser" || FOLDER === "littlejs") {
+if (GENRE === "catch" || GENRE === "dodge") {
   // An idle player and the bot each play a 30 s round: the bot must do clearly better, and the idle one must not win.
   const summary = (e) => ({ score: e.score, lives: e.lives, timeLeft: +(+e.timeLeft).toFixed(1), ...(e.stats ?? {}) });
   const { context, page } = await open(undefined, "?round=30");
@@ -165,11 +168,13 @@ if (FOLDER === "phaser" || FOLDER === "littlejs") {
   await context.close();
   const [bot] = await playtest(1, 60, "?round=30", summary);
   balance.unshift({ run: "idle", ...idle });
-  const better = FOLDER === "phaser" ? bot.score >= idle.score + 10 && bot.score >= 20 : bot.score >= idle.score + 8;
+  const better = GENRE === "catch" ? bot.score >= idle.score + 10 && bot.score >= 20 : bot.score >= idle.score + 8;
   record("bot: skill pays (bot vs a player who does nothing)", better && !bot.errors && !bot.botError,
     `idle: score ${idle.score}, lives ${idle.lives}; bot: score ${bot.score}, lives ${bot.lives}${bot.botError ? `, bot error ${bot.botError}` : ""}`);
-  record("idle: doing nothing does not win", idle.lives < 3 || idle.score < (FOLDER === "phaser" ? 10 : 30), `idle score ${idle.score}, lives ${idle.lives}`);
+  record("idle: doing nothing does not win", idle.lives < 3 || idle.score < (GENRE === "catch" ? 10 : 30), `idle score ${idle.score}, lives ${idle.lives}`);
 }
+
+if (!["platformer", "tower-defense", "match3", "catch", "dodge"].includes(GENRE)) record("genre", false, `no genre checks for "${GENRE}" (ghost.json): add a block to tests/genre.check.mjs and a bot`);
 
 await close();
 await writeFile(path.join(OUT, "genre.json"), JSON.stringify({ checks, balance }, null, 2));

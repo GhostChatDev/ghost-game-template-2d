@@ -23,8 +23,15 @@ No build step: each engine comes from one pinned import map entry. Pages need a 
 
 ## Make a game from one
 
-1. Copy one folder (it holds everything it needs: `index.html`, `style.css`, `src/loop.js`, `src/sound.js`,
-   `src/zzfx.js`, `src/main.js`).
+```sh
+node tools/new-game.mjs --from platformer --name cave-run --title "Cave Run"                  # a folder here
+node tools/new-game.mjs --from match3 --name gem-rush --title "Gem Rush" --repo ../gem-rush  # its own repository
+```
+
+It copies the starter with its own title, manifest and save slots (games on one site never share a best score),
+its bot and its checks, and adds it to CI; CI proves a freshly made game passes every check. Then:
+
+1. Fill in `<name>/PRODUCT.md` (the twist, the loop, how a run ends).
 2. Keep `src/loop.js`, `src/sound.js` and the button words. Replace the rules in `step(dt)` and the drawing.
    Design effects in the [ZzFX sound designer](https://killedbyapixel.github.io/ZzFX/) and paste each parameter list
    into `effects`; call `sound.play("name")` when something happens. Write a new `SONG` (notes per sixteenth; a
@@ -46,10 +53,11 @@ No build step: each engine comes from one pinned import map entry. Pages need a 
 ## Checks
 
 ```sh
-npm install --no-save --no-package-lock playwright@1.58.2 && npx playwright install chromium
+npm install --no-save --no-package-lock playwright@1.58.2 axe-core@4.14.1 && npx playwright install chromium
 node tests/contract.check.mjs phaser
 node tests/contract.check.mjs littlejs
 node tests/publish.check.mjs phaser      # installs, plays offline, the zip runs with no internet
+node tests/quality.check.mjs phaser      # accessibility, keyboard, reduced motion, size, freezes, memory
 ```
 
 **Genre checks and playtests** (`node tests/genre.check.mjs <folder>`): each game's own rules (a held jump clears 3
