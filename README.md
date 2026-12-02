@@ -3,9 +3,10 @@
 Two small, complete browser games to copy when a game is 2D. Both follow the same **game loop contract** as the 3D
 [ghost-game-template](https://github.com/GhostChatDev/ghost-game-template) and ghost-skills `game-loop-contract`:
 title → playing ⇄ paused → over, buttons **Play / Pause / Resume / Play again** (tap, click and keyboard), a hidden
-tab pauses, a best score is saved, and a read-only `window.game` shows the real state. Both have sound effects
-made in code with [ZzFX](https://github.com/KilledByAPixel/ZzFX) (MIT, vendored): M or the Sound button mutes, and
-the choice is saved.
+tab pauses, a best score is saved, and a read-only `window.game` shows the real state. Every game has sound effects
+and its own original music loop, made in code with [ZzFX](https://github.com/KilledByAPixel/ZzFX) (MIT, vendored),
+no audio files: the music plays while you play, dips under effects and when paused; Sound and Music buttons mute
+each, M mutes both, and the choices are saved.
 
 | Folder | Engine | Game | Pick it for |
 |---|---|---|---|
@@ -26,7 +27,8 @@ No build step: each engine comes from one pinned import map entry. Pages need a 
    `src/zzfx.js`, `src/main.js`).
 2. Keep `src/loop.js`, `src/sound.js` and the button words. Replace the rules in `step(dt)` and the drawing.
    Design effects in the [ZzFX sound designer](https://killedbyapixel.github.io/ZzFX/) and paste each parameter list
-   into `effects`; call `sound.play("name")` when something happens.
+   into `effects`; call `sound.play("name")` when something happens. Write a new `SONG` (notes per sixteenth; a
+   bass, an arpeggio and hats are enough) so each game has its own music.
 3. Add a field to `window.game` for anything a check needs (enemies, level), and run the checks.
 
 ## Checks
@@ -44,11 +46,13 @@ holds every wave, plays a full round; the waves beat a player who builds nothing
 nothing. A balance table (score, lives, hits, leaks, chains...) is printed and saved in
 `test-results/<folder>/genre.json`. Change a level, a wave or a tuning number and the bot tells you if it broke.
 
-Contract checks: 28 each, on a phone (tap, touch drag) and a computer (click, arrow keys): loads on the title screen, fills the
+Contract checks: 31 each, on a phone (tap, touch drag) and a computer (click, arrow keys): loads on the title screen, fills the
 screen with no sideways scroll, Play starts, touch or keys move the player, the run advances, Pause freezes it,
 Resume continues, a hidden tab pauses, no errors; and with `?round=3`: Enter starts, the run ends, the best score is
 saved, Play again resets, sound plays; and sound: every effect is audible but far from clipping (peak 0.05..0.5,
-at most 1.5 s), M mutes so nothing plays, the setting survives a reload, the Sound button turns it back on. CI runs them on every push. No CDN access? Also
+at most 1.5 s), M mutes so nothing plays, the setting survives a reload, the Sound button turns it back on; the music
+is a seamless loop of the right length under the effects, really comes out of the speakers while playing (the
+output is measured), dips when paused, and the Music button turns it off and on, saved. CI runs them on every push. No CDN access? Also
 `npm install --no-save --no-package-lock phaser@4.2.1 littlejsengine@1.31.2`: the checks then serve the engine from
 `node_modules`.
 

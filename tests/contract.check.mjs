@@ -105,7 +105,7 @@ for (const view of [{ name: "phone", size: { width: 390, height: 844 }, touch: t
     await page.keyboard.press("Enter");
     await screenIs(page, "over", 8000);
     const after = await g(page);
-    record("M mutes", m.muted && after.sounds === 0 && after.screen === "over", `muted ${m.muted}; ${after.sounds} effects played in a muted run (screen ${after.screen})`);
+    record("M mutes", m.muted && m.musicOff && after.sounds === 0 && after.screen === "over", `effects muted ${m.muted}, music off ${m.musicOff}; ${after.sounds} effects played in a muted run (screen ${after.screen})`);
     await page.reload({ waitUntil: "load" });
     await page.waitForFunction(() => window.game?.ready === true, null, { timeout: 20000 }).catch(() => {});
     const kept = (await g(page)).muted;
@@ -118,6 +118,32 @@ for (const view of [{ name: "phone", size: { width: 390, height: 844 }, touch: t
     await screenIs(page, "playing");
     record("sound plays after unmuting", (await page.waitForFunction(() => window.game.sounds > 0, null, { timeout: 4000 }).then(() => true, () => false)),
       `${(await g(page)).sounds} effects played`);
+    // Music: a seamless loop of the right length, quieter than the effects but audible; it really comes out of the
+    // speakers while playing, drops when paused, and the Music button turns it off and back on, saved.
+    const mi = (await g(page)).music;
+    const fxPeak = Math.max(...Object.values(levels).map((l) => l.peak));
+    record("music: a seamless loop under the effects", !!mi && Math.abs(mi.seconds - mi.wantSeconds) < 0.001 && mi.seam < 0.05 && mi.rms >= 0.01 && mi.peak <= fxPeak,
+      mi ? `${mi.seconds} s (notes say ${mi.wantSeconds} s), seam ${mi.seam}, rms ${mi.rms}, peak ${mi.peak} (loudest effect ${fxPeak})` : "no music");
+    if ((await g(page)).musicOff) {                         // M turned it off with the effects, above: back on
+      await press(page, "Pause", false); await press(page, "Music: off", false); await press(page, "Resume", false);
+    }
+    // The output is read 10 times over half a second (one read is 46 ms: it can fall between two notes).
+    const listen = () => page.evaluate(async () => { let m = 0; for (let i = 0; i < 10; i++) { m = Math.max(m, window.game.output); await new Promise((r) => setTimeout(r, 50)); } return m; });
+    await page.waitForTimeout(800);
+    const live = { ...(await g(page)), output: await listen() };
+    await press(page, "Pause", false);
+    await page.waitForTimeout(800);
+    const paused = { ...(await g(page)), output: await listen() };
+    record("music: plays while playing, dips when paused", live.screen === "playing" && live.music.level > 0.15 && live.output > 0.003 && paused.music.level < live.music.level / 2,
+      `playing: level ${live.music.level}, output rms ${live.output}; paused: level ${paused.music.level}, output rms ${paused.output}`);
+    await press(page, "Music: on", false);
+    const off = await g(page);
+    await page.reload({ waitUntil: "load" });
+    await page.waitForFunction(() => window.game?.ready === true, null, { timeout: 20000 }).catch(() => {});
+    const offKept = (await g(page)).musicOff;
+    await press(page, "Music: off", false).catch(() => {});
+    record("music: the Music button turns it off and on, saved", off.musicOff && offKept && !(await g(page)).musicOff,
+      `off after the button: ${off.musicOff}; still off after a reload: ${offKept}; on again after the button: ${!(await g(page)).musicOff}`);
     record("no errors (sound)", errors.length === 0, errors.length ? errors.slice(0, 3).join(" | ") : "none");
   } else record("sound levels", false, "not ready");
   await context.close();

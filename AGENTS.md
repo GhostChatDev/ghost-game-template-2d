@@ -17,9 +17,12 @@
 - `window.game` is read-only debug output with at least `screen`, `score`, `player`, `timeLeft`, `frames`, `ready`.
   Add fields, never rename one.
 - Sound: effects are ZzFX parameter lists in `createSound({ effects })` in `src/main.js`; play them with
-  `sound.play("name")` from the rules. Keep `src/sound.js` and `src/zzfx.js` (vendored, MIT) unchanged, the Sound
-  button on the title and pause screens, and the M key. Each effect must peak at 0.05..0.5 and last at most 1.5 s
-  (`window.game.soundLevels`, checked). No music file or audio asset is needed.
+  `sound.play("name")` from the rules. Music is `SONG` in `src/main.js`: an original loop written as notes (one token
+  per sixteenth, "." rests, every track the same length), rendered once into a seamless loop; `onScreen` in
+  `createLoop` makes it play only while playing. Keep `src/sound.js`, `src/loop.js` and `src/zzfx.js` (vendored, MIT)
+  unchanged, the Sound and Music buttons on the title and pause screens, and the M key (mutes both). Each effect
+  peaks at 0.05..0.5 and lasts at most 1.5 s; the music stays below the loudest effect (checked). No audio files.
+  Write new music for a new game; never copy a known tune.
 - Original games only: no names, characters, levels or art from an existing game.
 - After a change run `node tests/contract.check.mjs <folder>` and `node tests/genre.check.mjs <folder>`, and report
   what they printed.
@@ -29,7 +32,7 @@
   `src/main.js` (the game), `src/sound.js` (effects, mute; identical in both), `src/zzfx.js` (ZzFX 1.4.0, MIT)
 - `platformer/`, `tower-defense/`, `match3/`: the same files plus `src/input.js` (keys for the rules) and
   `src/level.js` / `src/map.js` (level and waves as text)
-- `tests/contract.check.mjs`: 28 browser checks for one folder, phone and computer
+- `tests/contract.check.mjs`: 31 browser checks for one folder, phone and computer
 - `tests/genre.check.mjs`: genre rules and a bot playtest with a balance table; `tests/bots/`: one bot per folder;
   `tests/lib.mjs`: server, browser, bot runner
 - `.github/workflows/checks.yml`: runs both kinds of checks for every folder on every push
