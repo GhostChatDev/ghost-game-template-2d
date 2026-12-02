@@ -1,8 +1,12 @@
 # AGENTS.md
 
 ## Rules
-- Start a 2D browser game by copying the folder closest to the genre: `platformer/`, `tower-defense/`, `match3/`,
-  or `phaser/` / `littlejs/` for anything else (see README). One engine per game.
+- Start a 2D browser game with one command, from the starter closest to the genre (`platformer`, `tower-defense`,
+  `match3`, or `phaser` / `littlejs` for anything else; see README):
+  `node tools/new-game.mjs --from platformer --name cave-run --title "Cave Run" [--repo ../cave-run]`.
+  It copies the folder, gives the game its own title, manifest and save slots, copies the bot, adds it to CI, and
+  writes `<name>/PRODUCT.md` to fill in first. Never copy a folder by hand: two games on one site would share saves.
+  One engine per game.
 - Genre starters: rules are plain JavaScript in `step(dt)`, keys come from `src/input.js`, Phaser only draws. Keep
   `globalThis.ghostBot?.()` right before each `step(STEP)` call: the playtest bot runs there.
 - Every game has a bot in `tests/bots/<folder>.js` and genre checks in `tests/genre.check.mjs`. When you change the
@@ -28,8 +32,11 @@
   short_name and colours, draw `icons/icon.svg` and run `node tools/icons.mjs <folder>`. Keep `sw.js` next to
   `index.html`. `node tools/package.mjs <folder>` makes `dist/<folder>.zip` with the engine inside (itch.io).
 - Original games only: no names, characters, levels or art from an existing game.
-- After a change run `node tests/contract.check.mjs <folder>`, `node tests/genre.check.mjs <folder>` and
-  `node tests/publish.check.mjs <folder>`, and report what they printed.
+- After a change run, for the folder, `node tests/contract.check.mjs`, `tests/genre.check.mjs`,
+  `tests/publish.check.mjs` and `tests/quality.check.mjs` (accessibility on every screen, keyboard only, reduced
+  motion, download size, freezes, memory), and report what they printed. Install once, in one command (a second
+  `npm install --no-save` removes the first one's packages):
+  `npm install --no-save --no-package-lock playwright@1.58.2 axe-core@4.14.1`.
 
 ## File map
 - `phaser/`, `littlejs/`: `index.html` (import map, HUD, screens), `style.css`, `src/loop.js` (identical in every folder),
@@ -39,6 +46,10 @@
 - `tests/contract.check.mjs`: 31 browser checks for one folder, phone and computer
 - `tests/genre.check.mjs`: genre rules and a bot playtest with a balance table; `tests/bots/`: one bot per folder;
   `tests/lib.mjs`: server, browser, bot runner; `tests/publish.check.mjs`: installs, offline, the zip
+- `<folder>/ghost.json`: the game's genre (which genre checks apply), its bot and its save slug
+- `tests/quality.check.mjs`: axe-core on title / paused / over, keyboard only with a visible focus, reduced motion,
+  download size (1.5 MB gzip budget), no freeze of 250 ms or more, JS heap steady over a minute of play and restarts
+- `tools/new-game.mjs`: a new game (folder or repository) from a starter, passing every check as made
 - `tools/icons.mjs`: a folder's `icons/icon.svg` to 192 / 512 px PNGs; `tools/package.mjs`: the self-contained zip
 - `.github/workflows/checks.yml`: runs both kinds of checks for every folder on every push
 - `index.html`: links to both games
