@@ -5,6 +5,7 @@ import {
   keyIsDown, mouseIsDown, mousePos, vec2, rgb, drawRect, drawCircle,
 } from "littlejsengine";
 import { createLoop, mulberry32, ROUND } from "./loop.js";
+import { createSound } from "./sound.js";
 
 // ---- tuning ----
 const ARENA = vec2(16, 9);
@@ -15,6 +16,15 @@ const STEP = 1 / 60;
 const INVULNERABLE_S = 1.2;           // after a hit
 const REDUCED_MOTION = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+// Sound effects: ZzFX parameter lists (make them at https://killedbyapixel.github.io/ZzFX/). LittleJS has its own
+// ZzFX too; src/sound.js is used so both starters mute, save and get checked the same way.
+const sound = createSound({ saveKey: "meteor-dodge-sound-v1", effects: {
+  start: [, , 537, .02, .02, .22, 1, 1.59, -6.98, 4.97],
+  hit: [1.5, , 90, .01, .08, .3, 4, 2, , , , , , 1.2, , .3],
+  over: [, , 400, .04, .3, .5, 1, .5, -3, , , , , , , , .1],
+  win: [, , 523, .02, .2, .4, 1, 1.5, , , 262, .1, .1],
+} });
+
 let rng, score, lives, meteors, spawnIn, timeLeft, ship, safe, frames = 0, ready = false;
 const hud = (id, text) => { const el = document.getElementById(id); if (el.textContent !== text) el.textContent = text; };
 
@@ -24,6 +34,7 @@ const loop = createLoop({
     rng = mulberry32(1);
     score = 0; lives = LIVES; meteors = []; spawnIn = 0.5; timeLeft = ROUND_S; safe = 0;
     ship = vec2(ARENA.x / 2, 1.2);
+    sound.play("start");
   },
 });
 
@@ -54,12 +65,13 @@ function step(dt) {
     if (!safe && Math.hypot(m.x - ship.x, m.y - ship.y) < m.r + SHIP.r * 0.8) {
       meteors.splice(i, 1);
       safe = INVULNERABLE_S;
-      if (--lives <= 0) return loop.end(score, "Hit!", `You lasted ${score} s.`);
+      if (--lives <= 0) { sound.play("over"); return loop.end(score, "Hit!", `You lasted ${score} s.`); }
+      sound.play("hit");
     }
   }
   timeLeft = Math.max(0, timeLeft - dt);
   score = Math.floor(ROUND_S - timeLeft);
-  if (timeLeft === 0) loop.end(score, "You made it", `${ROUND_S} s without losing every life.`);
+  if (timeLeft === 0) { sound.play("win"); loop.end(score, "You made it", `${ROUND_S} s without losing every life.`); }
 }
 
 function gameUpdate() {
@@ -96,4 +108,5 @@ Object.defineProperty(window, "game", { value: Object.freeze({
   get lives() { return lives ?? LIVES; }, get timeLeft() { return timeLeft ?? ROUND_S; }, get level() { return 1; },
   get player() { return ship ? { x: +ship.x.toFixed(3), y: +ship.y.toFixed(3) } : null; }, get meteors() { return meteors?.length ?? 0; },
   get frames() { return frames; }, get ready() { return ready; },
+  get muted() { return sound.muted; }, get sounds() { return sound.played; }, get soundLevels() { return sound.levels(); },
 }) });

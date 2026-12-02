@@ -10,12 +10,16 @@
   a run changes, including the seeded random numbers.
 - `window.game` is read-only debug output with at least `screen`, `score`, `player`, `timeLeft`, `frames`, `ready`.
   Add fields, never rename one.
+- Sound: effects are ZzFX parameter lists in `createSound({ effects })` in `src/main.js`; play them with
+  `sound.play("name")` from the rules. Keep `src/sound.js` and `src/zzfx.js` (vendored, MIT) unchanged, the Sound
+  button on the title and pause screens, and the M key. Each effect must peak at 0.05..0.5 and last at most 1.5 s
+  (`window.game.soundLevels`, checked). No music file or audio asset is needed.
 - Original games only: no names, characters, levels or art from an existing game.
 - After a change run `node tests/contract.check.mjs <folder>` and report what it printed.
 
 ## File map
 - `phaser/`, `littlejs/`: `index.html` (import map, HUD, screens), `style.css`, `src/loop.js` (identical in both),
-  `src/main.js` (the game)
-- `tests/contract.check.mjs`: 22 browser checks for one folder, phone and computer
+  `src/main.js` (the game), `src/sound.js` (effects, mute; identical in both), `src/zzfx.js` (ZzFX 1.4.0, MIT)
+- `tests/contract.check.mjs`: 28 browser checks for one folder, phone and computer
 - `.github/workflows/checks.yml`: runs the checks for both on every push
 - `index.html`: links to both games
