@@ -39,7 +39,7 @@ await mkdir(path.join(target, "tests", "bots"), { recursive: true });
 await cp(path.join(ROOT, "tests", "bots", `${meta.bot}.js`), path.join(target, "tests", "bots", `${NAME}.js`));
 if (REPO) {
   for (const rel of ["tests/lib.mjs", "tests/contract.check.mjs", "tests/genre.check.mjs", "tests/publish.check.mjs", "tests/quality.check.mjs",
-    "tools/icons.mjs", "tools/package.mjs", "tools/new-game.mjs", ".github/workflows/checks.yml", ".github/workflows/ghost-screenshots.yml", "AGENTS.md", "CLAUDE.md", "LICENSE"]) await copyIfMissing(rel);
+    "tools/icons.mjs", "tools/package.mjs", "tools/new-game.mjs", ".github/workflows/checks.yml", ".github/workflows/ghost-screenshots.yml", ".github/workflows/workflow-security.yml", ".github/dependabot.yml", "AGENTS.md", "CLAUDE.md", "LICENSE"]) await copyIfMissing(rel);
   await writeFile(path.join(target, ".gitignore"), "node_modules/\ntest-results/\ndist/\n");
   await writeFile(path.join(target, "README.md"), `# ${TITLE}\n\nA browser game in \`${NAME}/\`, started from ghost-game-template-2d \`${FROM}\`. ` +
     "Read AGENTS.md. Checks:\n\n```sh\n" + `npm install --no-save --no-package-lock playwright@1.58.2 axe-core@4.14.1\n` +
