@@ -2,6 +2,7 @@
 // Phaser draws and reads input; the rules run in step(dt) at a fixed 1/60 s, only while playing.
 import * as Phaser from "phaser";
 import { createLoop, mulberry32, ROUND } from "./loop.js";
+import { createSound } from "./sound.js";
 
 // ---- tuning ----
 const W = 540, H = 960;               // the game's own size; Phaser scales it to fit the window
@@ -12,6 +13,14 @@ const FALL_SPEED = 260;               // pixels per second at the start
 const LIVES = 3;
 const STEP = 1 / 60;
 const REDUCED_MOTION = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Sound effects: ZzFX parameter lists (make them at https://killedbyapixel.github.io/ZzFX/).
+const sound = createSound({ saveKey: "coin-catch-sound-v1", effects: {
+  start: [, , 537, .02, .02, .22, 1, 1.59, -6.98, 4.97],
+  coin: [, , 1675, , .06, .24, 1, 1.82, , , 837, .06],
+  miss: [, , 150, .01, .04, .2, 2, 1.5, -4, , , , , .4],
+  over: [, , 400, .04, .3, .5, 1, .5, -3, , , , , , , , .1],
+} });
 
 let rng, score, lives, coins, spawnIn, elapsed, timeLeft, basketX, targetX, frames = 0, ready = false;
 const held = { left: false, right: false };
@@ -25,7 +34,9 @@ const loop = createLoop({
     basketX = W / 2; targetX = null;
     for (const c of coins || []) c.shape.destroy();
     coins = [];
+    sound.play("start");
   },
+  onEnd() { sound.play("over"); },
 });
 
 function step(dt, scene) {
@@ -51,8 +62,9 @@ function step(dt, scene) {
     if (caught || c.y - COIN_R > H) {
       c.shape.destroy();
       coins.splice(i, 1);
-      if (caught) score++;
+      if (caught) { score++; sound.play("coin"); }
       else if (--lives <= 0) return loop.end(score, "Game over", `You caught ${score}.`);
+      else sound.play("miss");
     }
   }
   if (timeLeft !== null) {
@@ -108,4 +120,5 @@ Object.defineProperty(window, "game", { value: Object.freeze({
   get lives() { return lives ?? LIVES; }, get timeLeft() { return timeLeft ?? null; }, get level() { return 1; },
   get player() { return { x: basketX ?? W / 2, y: BASKET.y }; }, get coins() { return coins?.length ?? 0; },
   get frames() { return frames; }, get ready() { return ready; }, get size() { return { w: W, h: H }; },
+  get muted() { return sound.muted; }, get sounds() { return sound.played; }, get soundLevels() { return sound.levels(); },
 }) });

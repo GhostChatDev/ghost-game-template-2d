@@ -123,6 +123,7 @@ for (const view of [{ name: "phone", size: { width: 390, height: 844 }, touch: t
     const end = await g(page);
     record("the run ends (round of 3 s)", started && over, `started by Enter: ${started}; over: ${over}; score ${end.score}`);
     const saved = await page.evaluate(() => Object.keys(localStorage).some((k) => /save-v1$/.test(k)));
+    record("sound plays (start and end of a run)", end.sounds >= 2 && !end.muted, `${end.sounds} effects played, muted: ${end.muted}`);
     record("best score is saved", end.score === 0 || saved, end.score ? `localStorage holds the save (best ${end.best})` : "score 0: nothing to save");
     await press(page, "Play again", false);
     const fresh = await g(page);
@@ -130,6 +131,39 @@ for (const view of [{ name: "phone", size: { width: 390, height: 844 }, touch: t
       `screen ${fresh.screen}, score ${fresh.score}, lives ${fresh.lives}, time ${fresh.timeLeft}`);
     record("no errors (round)", errors.length === 0, errors.length ? errors.slice(0, 3).join(" | ") : "none");
   } else record("the run ends (round of 3 s)", false, "not ready");
+  await context.close();
+}
+
+// Sound: every effect is audible but well short of clipping, M mutes (nothing plays), the choice survives a reload,
+// and the Sound button on the title screen flips it back.
+{
+  const { context, page, errors, ready } = await open({ size: { width: 1280, height: 800 }, touch: false }, "?round=2");
+  if (ready) {
+    const levels = (await g(page)).soundLevels || {};
+    const names = Object.keys(levels);
+    const bad = names.filter((n) => !(levels[n].peak >= 0.05 && levels[n].peak <= 0.5 && levels[n].seconds > 0 && levels[n].seconds <= 1.5));
+    record("sound levels", names.length >= 3 && !bad.length,
+      `${names.map((n) => `${n} peak ${levels[n].peak} (${levels[n].seconds} s)`).join(", ")}${bad.length ? `; out of range (peak 0.05..0.5, at most 1.5 s): ${bad.join(", ")}` : ""}`);
+    await page.keyboard.press("KeyM");
+    const m = await g(page);
+    await page.keyboard.press("Enter");
+    await screenIs(page, "over", 8000);
+    const after = await g(page);
+    record("M mutes", m.muted && after.sounds === 0 && after.screen === "over", `muted ${m.muted}; ${after.sounds} effects played in a muted run (screen ${after.screen})`);
+    await page.reload({ waitUntil: "load" });
+    await page.waitForFunction(() => window.game?.ready === true, null, { timeout: 20000 }).catch(() => {});
+    const kept = (await g(page)).muted;
+    const label = await page.locator('#screen-title button[data-action="sound"]').innerText().catch(() => "missing");
+    await press(page, label, false).catch(() => {});
+    const back = await g(page);
+    record("mute is saved, and the Sound button turns it back on", kept && !back.muted && label === "Sound: off",
+      `muted after reload: ${kept}; title button "${label}"; after clicking it muted: ${back.muted}`);
+    await press(page, "Play", false);
+    await screenIs(page, "playing");
+    record("sound plays after unmuting", (await page.waitForFunction(() => window.game.sounds > 0, null, { timeout: 4000 }).then(() => true, () => false)),
+      `${(await g(page)).sounds} effects played`);
+    record("no errors (sound)", errors.length === 0, errors.length ? errors.slice(0, 3).join(" | ") : "none");
+  } else record("sound levels", false, "not ready");
   await context.close();
 }
 

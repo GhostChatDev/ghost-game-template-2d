@@ -1,6 +1,7 @@
 // The game loop contract (ghost-skills game-loop-contract; the same as ghost-game-template), engine-free:
 // screens title -> playing <-> paused -> over, buttons Play / Pause / Resume / Play again, Enter or Space to start,
 // P or Esc to pause, a hidden tab pauses, a saved best score, and a read-only window.game for the checks.
+// Sound (src/sound.js) is separate: M or the Sound button mutes, and the choice is saved.
 // The engine (Phaser or LittleJS) only draws and calls step(dt) while screen === "playing".
 export function createLoop({ saveKey, onStart, onEnd }) {
   let screen = "title";
