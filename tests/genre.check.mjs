@@ -303,15 +303,27 @@ if (GENRE === "run-gun") {
     await page.keyboard.up("ArrowRight");
     const w = (await g(page)).weapon;
     const before = (await g(page)).stats.shots;
+    // The most player shots in the air at once, seen before every rule step (a slow machine runs several steps a frame,
+    // and the spread may hit the gunner ahead before a single read after the pull).
+    await page.evaluate(() => { window.__most = 0; globalThis.ghostBot = () => { window.__most = Math.max(window.__most, window.game.shots.filter((x) => x.from === "player").length); }; });
     await page.keyboard.press("KeyJ"); await wait(page, 30);
     const s = await g(page);
-    const three = s.shots.filter((x) => x.from === "player").length;
+    const three = await page.evaluate(() => { globalThis.ghostBot = null; return window.__most; });
+    // A gunner up ahead shoots at the crate; a press made while hurt is dropped (no control), so the grenade is thrown
+    // once the player is in control again, and pressed again only if a shot landed in between.
     const g0 = s.grenades;
-    await page.keyboard.press("KeyK"); await wait(page, 1500);
-    const e = await g(page);
+    let e, tries = 0;
+    do {
+      tries++;
+      await page.waitForFunction(() => window.game.player.state !== "hurt" || window.game.screen !== "playing", null, { timeout: 5000 }).catch(() => {});
+      const hp = (await g(page)).player.hp;
+      await page.keyboard.press("KeyK"); await wait(page, 1500);
+      e = await g(page);
+      if (e.grenades !== g0 || e.player.hp === hp || e.screen !== "playing") break;
+    } while (tries < 3);
     await context.close();
     record("weapons: a crate's spread gun and a grenade", w.name === "spread" && three === 3 && e.stats.shots === before + 1 && e.grenades === g0 - 1 && e.moves.boom === 1,
-      `crate gave: ${w.name} (${w.ammo} rounds); one pull: ${three} shots; grenades ${g0} -> ${e.grenades}, blasts ${e.moves.boom ?? 0}`);
+      `crate gave: ${w.name} (${w.ammo} rounds); one pull: ${three} shots; grenades ${g0} -> ${e.grenades}, blasts ${e.moves.boom ?? 0} (pressed ${tries} time(s): a press while hurt is dropped)`);
   }
 
   // The bot plays the stage: it must destroy the tank, free hostages on the way, and use grenades.
@@ -693,8 +705,8 @@ if (GENRE === "fighter") {
     await done;
     const k = await g(page);
     await wait(page, 300);
+    const k2 = await g(page);                              // read before the picture: a screenshot can take a second
     await page.screenshot({ path: path.join(OUT, "finisher.png") });
-    const k2 = await g(page);
     await wait(page, 3000);
     const k3 = await g(page);
     await context.close();
