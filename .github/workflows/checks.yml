@@ -28,9 +28,11 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: starters-browser-${{ runner.os }}-playwright-1.58.2
-      - name: Install a real browser
+      # The game engines too, at the versions the pages pin: the checks then serve them from node_modules, so a slow or
+      # stalled CDN cannot fail a run (the CDN once stalled a page load past 30 s).
+      - name: Install a real browser and the game engines
         run: |
-          npm install --no-save --no-package-lock --ignore-scripts playwright@1.58.2 axe-core@4.14.1
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1.58.2 axe-core@4.14.1 phaser@4.2.1 littlejsengine@1.31.2
           npx playwright install --with-deps chromium
       - name: Keep the browser for the next check
         if: steps.browser-cache.outputs.cache-hit != 'true'
@@ -38,6 +40,16 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: starters-browser-${{ runner.os }}-playwright-1.58.2
+      - name: The engine is served from node_modules, not the CDN (${{ matrix.starter }})
+        env:
+          STARTER: ${{ matrix.starter }}
+        run: |
+          node -e '
+            const fs = require("fs"), dir = process.env.STARTER;
+            const pin = fs.readFileSync(dir + "/index.html", "utf8").match(/cdn\.jsdelivr\.net\/npm\/(@?[\w.-]+)@([\d.]+)\//);
+            const have = JSON.parse(fs.readFileSync("node_modules/" + pin[1] + "/package.json", "utf8")).version;
+            if (have !== pin[2]) { console.error(`${dir} pins ${pin[1]}@${pin[2]}, node_modules has ${have}: add it to the install step`); process.exit(1); }
+            console.log(`${dir}: ${pin[1]}@${pin[2]} from node_modules`);'
       - name: Game loop contract (${{ matrix.starter }})
         run: node tests/contract.check.mjs ${{ matrix.starter }}
       - name: Genre rules and a playtest by the bot, with a balance report (${{ matrix.starter }})
@@ -98,9 +110,11 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: starters-browser-${{ runner.os }}-playwright-1.58.2
-      - name: Install a real browser
+      # The game engines too, at the versions the pages pin: the checks then serve them from node_modules, so a slow or
+      # stalled CDN cannot fail a run (the CDN once stalled a page load past 30 s).
+      - name: Install a real browser and the game engines
         run: |
-          npm install --no-save --no-package-lock --ignore-scripts playwright@1.58.2 axe-core@4.14.1
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1.58.2 axe-core@4.14.1 phaser@4.2.1 littlejsengine@1.31.2
           npx playwright install --with-deps chromium
       - name: Make "Cave Run" from the platformer, as a new repository
         run: node tools/new-game.mjs --from platformer --name cave-run --title "Cave Run" --repo "$RUNNER_TEMP/cave-run"
