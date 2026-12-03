@@ -162,7 +162,11 @@ class Play extends Phaser.Scene {
     this.input.addPointer(1);           // two fingers: one moves, one jumps
     this.acc = 0;
   }
-  update(_time, delta) {
+  update() {
+    // Real time from the clock, not Phaser's delta: Phaser smooths that and holds it at 1/60 s while the window is out
+    // of focus or the frame rate is under 5 fps, which would play the rules in slow motion on a slow machine.
+    const now = performance.now(), dt = this.clock ? Math.min((now - this.clock) / 1000, 0.25) : 0;
+    this.clock = now;
     // Touch: the top third of the screen jumps; lower down, a finger pulls the player toward it.
     touch.dir = 0; touch.jump = false;
     if (loop.screen === "playing" && p) {
@@ -171,7 +175,7 @@ class Play extends Phaser.Scene {
         if (ptr.y < VIEW.h / 3) touch.jump = true;
         else { const d = ptr.worldX - p.x; if (Math.abs(d) > 12) touch.dir = Math.sign(d); }
       }
-      this.acc += Math.min(delta / 1000, 0.25);
+      this.acc += dt;
       while (this.acc >= STEP && loop.screen === "playing") { globalThis.ghostBot?.(); step(STEP); this.acc -= STEP; } // ghostBot: the test bot, if one is attached
     } else this.acc = 0;
     if (p) {

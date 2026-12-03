@@ -95,11 +95,15 @@ class Play extends Phaser.Scene {
     this.input.on("pointermove", (p) => { if (p.isDown) aim(p); });
     this.acc = 0;
   }
-  update(_time, delta) {
+  update() {
+    // Real time from the clock, not Phaser's delta: Phaser smooths that and holds it at 1/60 s while the window is out
+    // of focus or the frame rate is under 5 fps, which would play the rules in slow motion on a slow machine.
+    const now = performance.now(), dt = this.clock ? Math.min((now - this.clock) / 1000, 0.25) : 0;
+    this.clock = now;
     held.left = input.any("ArrowLeft", "KeyA");   // keys are read by src/input.js, not Phaser, so a test bot's keys work too
     held.right = input.any("ArrowRight", "KeyD");
     if (loop.screen === "playing") {
-      this.acc += Math.min(delta / 1000, 0.25);
+      this.acc += dt;
       while (this.acc >= STEP && loop.screen === "playing") { globalThis.ghostBot?.(); step(STEP, this); this.acc -= STEP; } // ghostBot: the test bot, if attached
       for (const c of coins) c.shape.setPosition(c.x, c.y);
       this.basket.x = basketX;

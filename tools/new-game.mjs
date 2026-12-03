@@ -26,7 +26,8 @@ const slug = NAME;
 const edit = async (file, f) => { const p = path.join(dir, file); await writeFile(p, f(await readFile(p, "utf8"))); };
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 await edit("index.html", (s) => s.replace(/<title>[^<]*<\/title>/, `<title>${esc(TITLE)}</title>`).replace(/(<h1 id="t">)[^<]*(<\/h1>)/, `$1${esc(TITLE)}$2`));
-await edit("src/main.js", (s) => s.split(`"${meta.slug}-save-v1"`).join(`"${slug}-save-v1"`).split(`"${meta.slug}-sound-v1"`).join(`"${slug}-sound-v1"`));
+// Every save slot is renamed: "<slug>-...-v1" keys, and a starter that builds them from one SLUG constant.
+await edit("src/main.js", (s) => s.split(`"${meta.slug}-`).join(`"${slug}-`).split(`SLUG = "${meta.slug}"`).join(`SLUG = "${slug}"`));
 await edit("manifest.webmanifest", (s) => JSON.stringify({ ...JSON.parse(s), name: TITLE, short_name: TITLE.slice(0, 12) }, null, 2) + "\n");
 await writeFile(path.join(dir, "ghost.json"), JSON.stringify({ ...meta, bot: NAME, slug, from: FROM }, null, 2) + "\n");
 await writeFile(path.join(dir, "PRODUCT.md"), `# ${TITLE}\n\nStarted from \`${FROM}\` (${meta.genre}). Fill this in before changing the rules.\n\n` +
@@ -51,7 +52,10 @@ const ci = path.join(target, ".github", "workflows", "checks.yml");
 if (await exists(ci)) {
   const y = await readFile(ci, "utf8");
   const m = y.match(/starter: \[([^\]]*)\]/);
-  if (m) await writeFile(ci, y.replace(m[0], `starter: [${REPO ? NAME : [...m[1].split(",").map((s) => s.trim()).filter(Boolean), NAME].join(", ")}]`));
+  let out = m ? y.replace(m[0], `starter: [${REPO ? NAME : [...m[1].split(",").map((s) => s.trim()).filter(Boolean), NAME].join(", ")}]`) : y;
+  // A new repository has none of the starters, so the jobs that make games from them and compare them go.
+  if (REPO) out = out.replace(/\n  # A new game made with tools\/new-game\.mjs[\s\S]*?(?=\n  # |$)/, "\n").replace(/\n  # The starters' shared files[\s\S]*?(?=\n  # |$)/, "\n");
+  await writeFile(ci, out);
 }
 const files = (await readdir(dir, { recursive: true })).length;
 console.log(`${path.relative(process.cwd(), dir) || dir}: "${TITLE}" from ${FROM} (${meta.genre}), ${files} files; save slots ${slug}-save-v1 / ${slug}-sound-v1; bot tests/bots/${NAME}.js`);

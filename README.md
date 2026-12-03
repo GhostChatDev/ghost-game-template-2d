@@ -1,6 +1,6 @@
 # Ghost 2D game starters
 
-Two small, complete browser games to copy when a game is 2D. Both follow the same **game loop contract** as the 3D
+Small, complete browser games to copy when a game is 2D. All follow the same **game loop contract** as the 3D
 [ghost-game-template](https://github.com/GhostChatDev/ghost-game-template) and ghost-skills `game-loop-contract`:
 title → playing ⇄ paused → over, buttons **Play / Pause / Resume / Play again** (tap, click and keyboard), a hidden
 tab pauses, a best score is saved, and a read-only `window.game` shows the real state. Every game has sound effects
@@ -15,6 +15,28 @@ each, M mutes both, and the choices are saved.
 | `platformer/` | Phaser 4.2.1 | Sky Hop: run and jump to the flag; spikes, pits, walkers to stomp, a checkpoint; the level is text (`src/level.js`) | platformers, runners |
 | `tower-defense/` | Phaser 4.2.1 | Bridge Keep: build and upgrade towers beside a road, hold 6 waves; map and waves in `src/map.js` | tower defense, strategy on a grid |
 | `match3/` | Phaser 4.2.1 | Gem Swap: swap gems (tap, swipe or keys), chains, reshuffle when stuck, 90 s score attack; each gem has its own colour **and** shape | match-3, tile puzzles |
+
+### The action pack (Phaser 4.2.1 draws; the rules are plain JavaScript)
+
+Side-on action games built on one shared core (`src/action.js`: moves, enemies, bosses, shots, tiles; the same file in
+every action folder, checked by `tests/shared.check.mjs`). Each has two looks from the same rules, switched by the
+**Look** button or `?look=`, and saved: **Pixel** (crisp 1x sprites, a limited palette, hard shadows) and **Painted**
+(soft 2x shapes, gradients, glow and depth layers). Every sprite is drawn in code: no image files.
+
+| Folder | Game | Pick it for |
+|---|---|---|
+| `action/` | Arc Blade: dash, a three-hit slash combo, a charged buster shot, wall jumps; a boss that dashes, leaps and slams | fast action platformers |
+| `run-gun/` | Iron Rain: aim eight ways, crouch, crates with the spread and heavy guns, grenades, hostages to free, a tank at the end | run-and-gun shooters |
+| `metroidvania/` | Gloam Keep: flip-screen rooms and a map, a whip that strikes bolts from the air, an axe that costs hearts, candles, shrines, a relic (double jump) that reaches the key, a locked door, the Gargoyle in its sealed throne room | castle explorers |
+| `roguelite/` | Hollow Descent: three floors dug from hand-made chunks in a new order every run (`?seed=N` repeats one), a sword combo, a roll nothing can hurt, throwing knives, one of three boons after each floor, one life, the Warden in a hall that seals behind you | run-based action, roguelites |
+| `cinematic/` | Lantern Halls: weighty, careful moves (a held jump under 3 tiles, ledges to catch and climb, a careful step that crosses spikes and stops at edges, falls of 4 tiles hurt and 8 kill), crumbling floors, plates that lift gates for 5 s, sword duels with wardens that block while ready (parry their strike, cut while they reel), a captain who carries the key, lanterns to come back to | careful platformers, sword-duel adventures |
+
+One more starter stands on its own (its own rules file, not the action core), with three looks from the same rules:
+**Shadow** (ink silhouettes against the sky, only the blades and sparks in colour), **Pixel** and **Painted**.
+
+| Folder | Game | Pick it for |
+|---|---|---|
+| `fighter/` | Dusk Duel: one-on-one sword duels on a bridge at dusk against three rivals in a row (Ash, Wren, Kestrel), each sharper; a three-cut combo that knocks down, a heavy blow that breaks a guard, block, a parry that makes the attacker reel, counters for extra damage, a dodge that blows pass through, slash trails and sparks, screen shake, and a slow-motion finishing blow; a duel AI that blocks, parries, dodges and counters at its own levels | fighting games, duels, boss fights |
 
 The genre starters keep their rules engine-free (plain JavaScript in `step(dt)`, reading keys through
 `src/input.js`); Phaser only draws. That keeps the rules testable and lets a bot play them.

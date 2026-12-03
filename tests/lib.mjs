@@ -58,14 +58,15 @@ export const screenIs = (page, s, ms = 5000) => page.waitForFunction((x) => wind
 
 // Run tests/bots/<name>.js in the page. The game calls globalThis.ghostBot() before every fixed step, so the bot
 // reads window.game and presses real keys (KeyboardEvents from the focused element, as a keyboard does) at the same moments on a
-// fast or a slow machine. Returns when the run is over (or the time is up), with the bot's error if it threw.
-export async function runBot(page, name, seconds) {
+// fast or a slow machine. Returns when the run is over (or the time is up, or until(window.game) is true: the source
+// of a function, checked before every step, that stops the bot there), with the bot's error if it threw.
+export async function runBot(page, name, seconds, until = null) {
   const src = (await readFile(path.join(ROOT, "tests", "bots", `${name}.js`), "utf8")).replace(/export default\s+/, "");
-  await page.evaluate((code) => {
-    const bot = (0, eval)(`(${code})`);
+  await page.evaluate(([code, stop]) => {
+    const bot = (0, eval)(`(${code})`), done = stop ? (0, eval)(`(${stop})`) : null;
     const down = new Set();
     const mem = {};
-    window.__bot = { mem, error: null };
+    window.__bot = { mem, error: null, stopped: false };
     const key = (code, on = true) => {
       if (on === down.has(code)) return;
       if (on) down.add(code); else down.delete(code);
@@ -74,10 +75,11 @@ export async function runBot(page, name, seconds) {
     };
     key.tap = (code) => { key(code, true); key(code, false); };
     globalThis.ghostBot = () => {
-      if (window.__bot.error) return;
+      if (window.__bot.error || window.__bot.stopped) return;
+      if (done && done(window.game)) { window.__bot.stopped = true; for (const k of [...down]) key(k, false); return; }
       try { bot(window.game, key, mem); } catch (e) { window.__bot.error = String(e); }
     };
-  }, src);
-  await page.waitForFunction(() => window.game.screen === "over" || window.__bot.error, null, { timeout: seconds * 1000 }).catch(() => {});
+  }, [src, until && String(until)]);
+  await page.waitForFunction(() => window.game.screen === "over" || window.__bot.error || window.__bot.stopped, null, { timeout: seconds * 1000 }).catch(() => {});
   return page.evaluate(() => { globalThis.ghostBot = null; return window.__bot.error; });
 }

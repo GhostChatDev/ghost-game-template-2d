@@ -75,6 +75,7 @@ for (const view of [{ name: "phone", size: { width: 390, height: 844 }, touch: t
   if (ready) {
     await page.keyboard.press("Enter");
     const started = await screenIs(page, "playing");
+    const first = await g(page);                        // what a run starts with (lives), for Play again below
     const over = await screenIs(page, "over", 9000);
     const end = await g(page);
     record("the run ends (round of 3 s)", started && over, `started by Enter: ${started}; over: ${over}; score ${end.score}`);
@@ -83,8 +84,8 @@ for (const view of [{ name: "phone", size: { width: 390, height: 844 }, touch: t
     record("best score is saved", end.score === 0 || saved, end.score ? `localStorage holds the save (best ${end.best})` : "score 0: nothing to save");
     await press(page, "Play again", false);
     const fresh = await g(page);
-    record("Play again resets", fresh.screen === "playing" && fresh.score === 0 && fresh.lives >= 3 && fresh.timeLeft >= 2.9,
-      `screen ${fresh.screen}, score ${fresh.score}, lives ${fresh.lives}, time ${fresh.timeLeft}`);
+    record("Play again resets", fresh.screen === "playing" && fresh.score === 0 && first.lives >= 1 && fresh.lives === first.lives && fresh.timeLeft >= 2.9,
+      `screen ${fresh.screen}, score ${fresh.score}, lives ${fresh.lives} (a run starts with ${first.lives}), time ${fresh.timeLeft}`);
     record("no errors (round)", errors.length === 0, errors.length ? errors.slice(0, 3).join(" | ") : "none");
   } else record("the run ends (round of 3 s)", false, "not ready");
   await context.close();
