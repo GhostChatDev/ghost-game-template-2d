@@ -495,7 +495,135 @@ if (GENRE === "roguelite") {
     balance.map((r) => `seed ${r.seed}: ${r.rolls} rolls (at least 3), ${r.kills} kills (at least 8), ${r.knives} knives`).join("; "));
 }
 
-if (!["platformer", "tower-defense", "match3", "catch", "dodge", "action", "run-gun", "metroidvania", "roguelite"].includes(GENRE)) record("genre", false, `no genre checks for "${GENRE}" (ghost.json): add a block to tests/genre.check.mjs and a bot`);
+if (GENRE === "cinematic") {
+  // The halls: whole rooms, closed all round; a start, the captain, the way out and his door; lanterns, a plate with
+  // its gates, loose floor, spikes, wardens.
+  const s0 = await (async () => { const { context, page } = await open(); const s = await g(page); await context.close(); return s; })();
+  const map = s0.map, n = (ch) => map.join("").split(ch).length - 1, [RW, RH] = s0.roomSize, T = s0.tile, rules = s0.rules;
+  const closed = map.every((r) => r.length === map[0].length && r[0] === "#" && r.at(-1) === "#") && !/[^#]/.test(map[0]) && !/[^#]/.test(map.at(-1));
+  const whole = map.length % RH === 0 && map[0].length % RW === 0;
+  record("halls: well formed", closed && whole && n("P") === 1 && n("Q") === 1 && n("E") === 1 && n("D") >= 1 && n("l") >= 3 && n("p") >= 1 && n("|") >= 2 && n("L") >= 1 && n("^") >= 3 && n("G") >= 3,
+    `${map[0].length / RW} x ${map.length / RH} rooms of ${RW} x ${RH} tiles; closed ${closed}; start ${n("P")}, captain ${n("Q")}, way out ${n("E")}, door tiles ${n("D")}, lanterns ${n("l")}, plates ${n("p")}, gate tiles ${n("|")}, loose ${n("L")}, spikes ${n("^")}, wardens ${n("G")}`);
+
+  // Every drop on the way is one a careful player survives: from where the bot climbs on, the halls are walked by the
+  // bot below; here, the moves themselves. The bot is stopped once it has climbed the gatehouse wall (left of the
+  // spikes, on the upper floor), and the keys are pressed by hand from there.
+  const climbed = `(game) => (game.moves.climb ?? 0) >= 1 && game.player.onGround`;
+  const upTop = async () => {
+    const o = await open();
+    const done = runBot(o.page, BOT, 60, climbed);
+    await o.page.waitForFunction(() => window.__bot);
+    await press(o.page, "Play", false);
+    await done;
+    await wait(o.page, 150);
+    return o;
+  };
+  const hold = async (page, keys, ms) => { for (const k of keys) await page.keyboard.down(k); await wait(page, ms); for (const k of keys) await page.keyboard.up(k); };
+  {
+    // A held jump stays under 3 tiles, so the 3-tile wall was climbed by its ledge (a grab, then a climb).
+    const { context, page } = await play();
+    const y0 = (await g(page)).player.y, st = await steps(page);
+    await page.keyboard.down("Space");
+    let top = y0;
+    for (let k = 0; k < 400; k++) { const [m, y] = await page.evaluate(() => [window.game.steps, window.game.player.y]); top = Math.min(top, y); if (m >= st + 50) break; }
+    await page.keyboard.up("Space");
+    await context.close();
+    const o = await upTop(), s = await g(o.page);
+    await o.context.close();
+    const full = y0 - top;
+    record("move: a 3-tile wall is climbed by its ledge", full >= 32 && full < 48 && s.moves.grab >= 1 && s.moves.climb >= 1 && s.player.y === 11 * T && s.player.hp === s.player.maxHp,
+      `a held jump: ${full.toFixed(0)} px (3 tiles is ${3 * T}); the bot caught the ledge ${s.moves.grab} time(s), climbed ${s.moves.climb}, now on the upper floor at y ${s.player.y} (${11 * T} expected), life ${s.player.hp}/${s.player.maxHp}`);
+  }
+  {
+    // Spikes cut a hurried step; a careful one (Shift) crosses them, and stops at the next edge instead of going over.
+    let o = await upTop();
+    await hold(o.page, ["ArrowRight"], 1200);
+    const run = await g(o.page);
+    await o.context.close();
+    o = await upTop();
+    await hold(o.page, ["ShiftLeft", "ArrowRight"], 5000);
+    const step = await g(o.page);
+    const edge = 23 * T;
+    // Then off the edge with a walk (3 tiles down): no harm. Read at the landing (the warden below comes for you).
+    const landing = async (page) => { await page.waitForFunction(() => !window.game.player.onGround, null, { timeout: 5000 }).catch(() => {}); await page.waitForFunction(() => window.game.player.onGround, null, { timeout: 5000 }).catch(() => {}); return g(page); };
+    await o.page.keyboard.down("ArrowRight");
+    const walked = await landing(o.page);
+    await o.page.keyboard.up("ArrowRight");
+    await o.context.close();
+    record("move: spikes cut a hurried step, a careful one crosses them", run.hurtLog.some((h) => h.startsWith("spikes")) && step.hurtLog.length === 0 && step.moves.safeSpikes >= 3 && step.player.x > 18 * T,
+      `running: ${run.hurtLog.join(", ") || "no harm"} (life ${run.player.hp}/${run.player.maxHp}); careful: ${step.moves.safeSpikes} spike tiles crossed, ${step.hurtLog.join(", ") || "no harm"}, at x ${step.player.x}`);
+    record("move: a careful step stops at an edge; a 3-tile drop does no harm", step.player.y === 11 * T && step.player.x <= edge + step.player.w / 2 && step.player.x > edge - T && walked.player.y === 14 * T && walked.hurtLog.length === 0 && walked.player.hp === walked.player.maxHp,
+      `held Shift and Right for 5 s: stopped at x ${step.player.x} on the upper floor (the edge is at ${edge}); walked off: landed at y ${walked.player.y}, life ${walked.player.hp}/${walked.player.maxHp}`);
+    // A jump off the same edge falls from the top of the jump: past ${rules.fallHurt} tiles, it hurts.
+    o = await upTop();
+    await hold(o.page, ["ShiftLeft", "ArrowRight"], 5000);
+    await o.page.keyboard.down("ArrowRight"); await o.page.keyboard.down("Space");      // a full jump: Space held
+    const jumped = await landing(o.page);
+    await o.page.keyboard.up("ArrowRight"); await o.page.keyboard.up("Space");
+    await o.context.close();
+    record(`move: a fall of ${rules.fallHurt} tiles hurts (${rules.fallKill} kills)`, jumped.hurtLog.includes("fall in room 0,0") && jumped.player.hp === jumped.player.maxHp - 1 && jumped.player.y === 14 * T,
+      `jumped off the 3-tile edge (the jump adds its height to the fall): ${jumped.hurtLog.join(", ") || "no harm"}, life ${jumped.player.hp}/${jumped.player.maxHp}, landed at y ${jumped.player.y}`);
+  }
+  {
+    // A plate opens the gates for a few seconds, then they shut again; loose floor gives way after it is stood on.
+    const { context, page } = await open();
+    const gateAt = (s) => { for (let r = 0; r < map.length; r++) { const c = map[r].indexOf("|"); if (c >= 0) return [c, r]; } return null; };
+    const [gc, gr] = gateAt(s0);
+    const before = s0.tiles[gr][gc];
+    const done = runBot(page, BOT, 60, `(game) => game.gateOpen > ${rules.gateOpen - 0.1}`);
+    await page.waitForFunction(() => window.__bot);
+    await press(page, "Play", false);
+    await done;
+    await hold(page, ["ArrowLeft"], 250);                    // off the plate: the time starts
+    const open1 = await g(page);
+    await wait(page, (rules.gateOpen + 0.5) * 1000);
+    const shut = await g(page);
+    await context.close();
+    const L = []; map.forEach((r, ri) => [...r].forEach((ch, ci) => { if (ch === "L") L.push([ci, ri]); }));
+    const fell = L.filter(([c, r]) => open1.tiles[r][c] === "0").length;
+    record("gates: a plate opens them for a while, then they shut", before === "5" && open1.tiles[gr][gc] === "0" && shut.tiles[gr][gc] === "5" && shut.gateOpen === 0,
+      `gate at ${gc},${gr}: ${before === "5" ? "shut" : "open"} at the start, ${open1.tiles[gr][gc] === "0" ? "open" : "SHUT"} off the plate (${open1.gateOpen} s left), ${shut.tiles[gr][gc] === "5" ? "shut" : "STILL OPEN"} ${rules.gateOpen + 0.5} s later`);
+    record("loose floor: it falls once crossed", fell >= 1 && open1.moves.crumble >= 1 && open1.player.alive,
+      `${fell} of ${L.length} loose tiles fell under the bot (${open1.moves.loose ?? 0} shook, ${open1.moves.crumble ?? 0} fell), the bot crossed: ${open1.player.alive}`);
+  }
+  {
+    // A duel: a warden strikes whoever stands in its reach, and raises its blade against a swing while it stands ready.
+    const { context, page } = await open();
+    const done = runBot(page, BOT, 60, `(game) => game.player.onGround && game.player.y === ${14 * T} && game.player.x > ${23 * T}`);
+    await page.waitForFunction(() => window.__bot);
+    await press(page, "Play", false);
+    await done;
+    // Stand still in its reach: it winds up and strikes.
+    const s1 = await g(page);
+    const near = (s) => s.enemies.find((x) => x.kind === "guard" && Math.abs(x.y - s.player.y) < 20);
+    for (let k = 0; k < 40 && (await g(page)).stats.hurts === s1.stats.hurts; k++) await wait(page, 100);
+    const s2 = await g(page);
+    // Swing at it while it stands ready (on guard, its next move due): it blocks.
+    for (let k = 0; k < 200; k++) {
+      const s = await g(page), e = near(s);
+      if (!e || (s.moves.block ?? 0) >= 1) break;
+      const dx = e.x - s.player.x, side = dx > 0 ? "ArrowRight" : "ArrowLeft";
+      if (Math.sign(dx) !== s.player.face || Math.abs(dx) > 30) { await page.keyboard.down(side); await wait(page, 30); await page.keyboard.up(side); }
+      else if (e.state === "guard" && e.cd <= 0.2 && !s.player.attacking) await page.keyboard.press("KeyJ");
+      await wait(page, 30);
+    }
+    const s3 = await g(page);
+    await context.close();
+    record("duel: a warden strikes whoever stands in reach, and blocks swings", s2.stats.hurts > s1.stats.hurts && !!s2.hurtLog.at(-1)?.startsWith("hit") && (s3.moves.block ?? 0) >= 1,
+      `standing still: hurt ${s2.stats.hurts - s1.stats.hurts} time(s) (${s2.hurtLog.join(", ")}); swinging at it: ${s3.moves.block ?? 0} swing(s) blocked, ${s3.stats.hits - s2.stats.hits} landed`);
+  }
+
+  // The bot plays the whole halls: every room, every lantern, the wardens and the captain, and out.
+  const runs = await playtest(1, 300, "", (e) => ({ won: e.won, score: e.score, lives: e.lives, life: `${e.player.hp}/${e.player.maxHp}`, gameSeconds: +(600 - e.timeLeft).toFixed(1),
+    rooms: e.visited.length, lanterns: `${e.lanterns}/${e.lanternCount}`, kills: e.stats.kills, parries: e.moves.parried ?? 0, blocked: e.moves.block ?? 0, climbs: e.moves.climb ?? 0,
+    carefulSpikes: e.moves.safeSpikes ?? 0, gates: e.moves.gate ?? 0, crumbled: e.moves.crumble ?? 0, unlocked: e.moves.unlock ?? 0, damage: e.stats.damage, hurt: e.hurtLog.join("; ") }));
+  record("bot: gets out of the halls", runs.every((r) => r.won && !r.errors),
+    runs.map((r) => `run ${r.run}: ${r.won ? "won" : "LOST"} in ${r.gameSeconds} s game time, ${r.lives} lives left, ${r.damage} damage${r.botError ? `, bot error ${r.botError}` : ""}`).join("; "));
+  record("bot: the halls ask for every move", runs.every((r) => r.rooms === 6 && r.lanterns === `${s0.lanternCount}/${s0.lanternCount}` && r.climbs >= 2 && r.carefulSpikes >= 4 && r.parries >= 3 && r.gates >= 2 && r.crumbled >= 1 && r.unlocked === 1 && r.kills === n("G") + n("Q")),
+    runs.map((r) => `${r.rooms} of 6 rooms, lanterns ${r.lanterns}, ${r.climbs} ledge climbs (at least 2), ${r.carefulSpikes} spike tiles crossed carefully (at least 4), ${r.parries} parries (at least 3), gates opened ${r.gates} (at least 2), ${r.crumbled} loose tiles fell, door opened ${r.unlocked}, ${r.kills} of ${n("G") + n("Q")} wardens beaten`).join("; "));
+}
+
+if (!["platformer", "tower-defense", "match3", "catch", "dodge", "action", "run-gun", "metroidvania", "roguelite", "cinematic"].includes(GENRE)) record("genre", false, `no genre checks for "${GENRE}" (ghost.json): add a block to tests/genre.check.mjs and a bot`);
 
 await close();
 await writeFile(path.join(OUT, "genre.json"), JSON.stringify({ checks, balance }, null, 2));

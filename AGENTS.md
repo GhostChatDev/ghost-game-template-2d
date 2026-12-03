@@ -2,7 +2,7 @@
 
 ## Rules
 - Start a 2D browser game with one command, from the starter closest to the genre (`platformer`, `tower-defense`,
-  `match3`, `action`, `run-gun`, `metroidvania`, `roguelite`, or `phaser` / `littlejs` for anything else; see README):
+  `match3`, `action`, `run-gun`, `metroidvania`, `roguelite`, `cinematic`, or `phaser` / `littlejs` for anything else; see README):
   `node tools/new-game.mjs --from platformer --name cave-run --title "Cave Run" [--repo ../cave-run]`.
   It copies the folder, gives the game its own title, manifest and save slots, copies the bot, adds it to CI, and
   writes `<name>/PRODUCT.md` to fill in first. Never copy a folder by hand: two games on one site would share saves.
@@ -43,13 +43,16 @@
   `src/main.js` (the game), `src/sound.js` (effects, mute; identical in both), `src/zzfx.js` (ZzFX 1.4.0, MIT)
 - `platformer/`, `tower-defense/`, `match3/`: the same files plus `src/input.js` (keys for the rules) and
   `src/level.js` / `src/map.js` (level and waves as text)
-- `action/`, `run-gun/`, `metroidvania/`, `roguelite/` (the action pack, ghost.json `"pack": "action"`): the same
+- `action/`, `run-gun/`, `metroidvania/`, `roguelite/`, `cinematic/` (the action pack, ghost.json `"pack": "action"`): the same
   files plus `src/action.js` (the engine-free core: moves, enemies, bosses, shots, tiles, rooms), `src/art.js` (the
   Pixel and Painted looks, drawn in code), `src/host.js` (Phaser glue); these, `src/input.js`, `src/offline.js` and
   `sw.js` are the same in every action folder (`tests/shared.check.mjs`). A game's level, moves, enemies and rules are
   its own `src/main.js`. Change a shared file in every copy, then run every action folder's checks.
 - `roguelite/src/main.js`: `CHUNKS` (24 x 17 tiles, open on both sides from row 11 to 14 so any order joins up), the
   seeded floor order (`?seed=N` repeats a run), the boons. A new chunk must keep every floor crossable (genre check).
+- `cinematic/src/main.js`: `LEVEL` (3 x 2 rooms of 30 x 17 tiles), the careful step (Shift: slow, crosses spikes, stops at
+  edges), falls (`fallHurt` / `fallKill` tiles), plates and gates (`GATE_S`), wardens that block while ready (`block: 1`)
+  and the captain's key. Keep every drop on the way at most 3 tiles and every wall at most 4 (the bot plans with those).
 - `tests/shared.check.mjs`: the shared files are byte for byte the same where they should be
 - `tests/contract.check.mjs`: 31 browser checks for one folder, phone and computer
 - `tests/genre.check.mjs`: genre rules and a bot playtest with a balance table; `tests/bots/`: one bot per folder;

@@ -180,6 +180,13 @@ export function createArt(look, theme = {}) {
       case "k": disc(x - 3, y + bob, 2.6, A); rect(x - 1, y - 0.6 + bob, 7, 1.6, A); rect(x + 3.5, y + bob, 1.4, 3, A); break;
       case "c": rect(x - 1.5, y - 1, 3, 8, "#efe6d0"); glow(true, "#ffb040", 8); disc(x, y - 3 + (REDUCED ? 0 : Math.sin(time * 14 + it.c) * 0.5), 2, "#ffb040"); glow(false); break;
       case "p": rect(x - 7, y + 6, 14, 2, world.gatesT > 0 ? "#6a6a6a" : "#b0a080"); break;
+      case "l": {                                              // a lantern on a post: dark until lit (it.on)
+        rect(x - 1, y - 16, 2, 24, T.tile.dark); rect(x - 1, y - 16, 7, 1.5, T.tile.dark); rect(x + 4.5, y - 15, 1, 2, T.tile.line);
+        rect(x + 2, y - 13, 6, 7, T.tile.line);
+        if (it.on) { glow(true, A, 14); rect(x + 3, y - 12, 4, 5, A); glow(false); disc(x + 5, y - 9.5, 1.2, "#ffffff", 0.8); }
+        else rect(x + 3, y - 12, 4, 5, T.tile.body);
+        break;
+      }
       case "E": { rect(x - 9, y - 26 + 8, 18, 26, T.tile.dark); rect(x - 7, y - 24 + 8, 14, 24, "#0a0812"); glow(true, A, 10); rect(x - 7, y - 24 + 8, 14, 2, A); glow(false); break; }
       case "C": rect(x - 1, y - 14, 2, 22, "#d0d0d0"); poly([[x + 1, y - 14], [x + 10, y - 11], [x + 1, y - 8]], it.on ? A : "#7a8aa0"); break;
       case "S": glow(true, "#8af0ff", 8); poly([[x, y - 14 + bob], [x + 5, y - 4 + bob], [x, y + 6 + bob], [x - 5, y - 4 + bob]], "#8af0ff"); glow(false); rect(x - 7, y + 6, 14, 2, T.tile.dark); break;

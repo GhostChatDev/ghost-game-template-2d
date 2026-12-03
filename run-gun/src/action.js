@@ -110,7 +110,7 @@ export const KINDS = {
   flyer: { letter: "b", w: 14, h: 10, hp: 1, speed: 55, touch: 1, sight: 200, fly: true, score: 80 },
   turret: { letter: "t", w: 14, h: 14, hp: 4, speed: 0, touch: 1, sight: 240, rate: 2.2, shot: 130, damage: 1, still: true, aimed: true, score: 200 },
   brute: { letter: "B", w: 20, h: 32, hp: 9, speed: 26, touch: 2, sight: 150, charge: 210, heavy: true, score: 400 },
-  guard: { letter: "G", w: 12, h: 26, hp: 4, speed: 34, touch: 0, sight: 120, windup: 0.55, slash: 1, duel: true, score: 300 },
+  guard: { letter: "G", w: 12, h: 26, hp: 4, speed: 34, touch: 0, sight: 120, windup: 0.55, slash: 1, duel: true, block: 0.03, score: 300 },
   boss: { letter: "K", w: 24, h: 38, hp: 40, speed: 60, touch: 2, sight: 400, heavy: true, boss: true, rate: 1.1, shot: 170, damage: 2, score: 3000 },
 };
 export function spawnEnemy(world, kind, x, y) {
@@ -462,6 +462,7 @@ function strikePlayer(world, e, damage) {
   if (hurtPlayer(world, damage, e.x)) e.state = "idle";
 }
 // Sword duel (guards): close in, keep a sword's length, then strike or raise the blade to block your swings.
+// block: the chance, each step at 60 a second, that a guard raises its blade against a swing it sees coming.
 function duelThink(world, e, dt, dx, sees) {
   const k = e.k, dist = Math.abs(dx);
   if (e.state === "windup") { e.vx = 0; if (e.t <= 0) { e.state = "strike"; e.t = 0.22; say(world, "enemyswing", e.x, e.y); } return; }
@@ -471,7 +472,7 @@ function duelThink(world, e, dt, dx, sees) {
   if (!sees) { patrol(world, e); e.state = "idle"; return; }
   e.state = "guard"; e.face = Math.sign(dx) || e.face;
   e.vx = dist > 34 ? e.face * k.speed : dist < 24 ? -e.face * k.speed : 0;
-  if (world.p.attackT > 0 && dist < 44 && world.rnd() < 0.5 * dt * 60 * 0.06 && e.cd <= 0.2) { e.state = "block"; e.t = 0.35; return; }
+  if (world.p.attackT > 0 && dist < 44 && world.rnd() < (k.block ?? 0.03) * dt * 60 && e.cd <= 0.2) { e.state = "block"; e.t = 0.35; return; }
   if (e.cd <= 0 && dist < 40) { e.state = "windup"; e.t = k.windup; }
 }
 // The boss: three moves in turn: a dash across the floor, a leap with a spread of shots, a ground slam with a wave.
@@ -546,9 +547,9 @@ function stepTiles(world, dt) {
   const p = world.p;
   // Standing on loose floor (not only landing on it) also starts it.
   if (p.onGround) { const r = Math.floor((p.y + 1) / TILE); for (let c = Math.floor((p.x - p.w / 2) / TILE); c <= Math.floor((p.x + p.w / 2 - 0.01) / TILE); c++) shakeLoose(world, c, r); }
+  const wasOpen = world.gatesT > 0;                     // before the plate: a press that opens the gates must change them
   const plate = world.items.find((it) => it.ch === "p" && Math.abs(it.x - p.x) < 10 && Math.abs(it.y + 8 - p.y) < 6 && p.onGround);
   if (plate) { if (world.gatesT <= 0) say(world, "gate", plate.x, plate.y, { open: true }); world.gatesT = world.gateOpen || Infinity; }
-  const wasOpen = world.gatesT > 0;
   world.gatesT = Math.max(0, world.gatesT - dt);
   const open = world.gatesT > 0;
   if (open !== wasOpen || !world.gatesInit) {
