@@ -9,13 +9,17 @@ const STEP = 1 / 60, SIZE = { w: VIEW.w * 2, h: VIEW.h * 2 };
 // getArt(): the current drawing (src/draw.js; it changes with the look); step(dt): the rules; draw(dt): paint its canvas;
 // playing(): whether the rules run; playerX(): the player's x on the view (0..1), for touch steering.
 export function createHost({ getArt, step, draw, playing, playerX }) {
-  let acc = 0, frames = 0, steps = 0, ready = false, shown = null, key = 0, img = null;
+  let acc = 0, clock = 0, frames = 0, steps = 0, ready = false, shown = null, key = 0, img = null;
   // Touch on the game: the top third jumps; lower down, a finger pulls the player toward it.
   const touch = { dir: 0, jump: false };
   class Play extends Phaser.Scene {
     constructor() { super("play"); }
     create() { this.input.addPointer(2); }
-    update(_time, delta) {
+    update() {
+      // Real time from the clock, not Phaser's delta: Phaser smooths that and holds it at 1/60 s while the window is out
+      // of focus or the frame rate is under 5 fps, which would play the rules in slow motion on a slow machine.
+      const now = performance.now(), dt = clock ? Math.min((now - clock) / 1000, 0.25) : 0;
+      clock = now;
       const art = getArt();
       if (art !== shown) {                                    // a new look: show its canvas instead
         const name = `view-${++key}`, tex = this.textures.addCanvas(name, art.canvas);
@@ -31,7 +35,6 @@ export function createHost({ getArt, step, draw, playing, playerX }) {
         if (p.y < SIZE.h / 3) touch.jump = true;
         else { const d = p.x / SIZE.w - playerX(); if (Math.abs(d) > 0.02) touch.dir = Math.sign(d); }
       }
-      const dt = Math.min(delta / 1000, 0.25);
       if (playing()) {
         acc += dt;
         while (acc >= STEP && playing()) { globalThis.ghostBot?.(); step(STEP); steps++; acc -= STEP; } // ghostBot: the test bot, if one is attached
