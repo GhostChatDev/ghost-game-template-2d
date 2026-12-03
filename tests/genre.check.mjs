@@ -182,6 +182,12 @@ const wait = async (page, ms) => {
   const want = (await steps(page)) + Math.round(ms * 60 / 1000);
   await page.waitForFunction((n) => window.game.steps >= n || window.game.screen !== "playing", want, { timeout: ms * 20 + 5000 });
 };
+// What the player did at every rule step, for moves that last a moment (a dash, a slash, a push off a wall): one read
+// after a wait can come after the moment on a slow machine, which runs several steps a frame.
+const watch = (page) => page.evaluate(() => { window.__seen = []; globalThis.ghostBot = () => { window.__seen.push({ ...window.game.player, moves: { ...window.game.moves } }); }; });
+const seen = (page) => page.evaluate(() => { globalThis.ghostBot = null; return window.__seen; });
+// A tap: key down and up in one go, before the next rule step (two separate key presses can straddle a slow frame).
+const tapKey = (page, code) => page.evaluate((c) => { for (const type of ["keydown", "keyup"]) (document.activeElement || document.body).dispatchEvent(new KeyboardEvent(type, { code: c, key: c, bubbles: true, cancelable: true })); }, code);
 const play = async (query = "") => { const o = await open(undefined, query); await press(o.page, "Play", false); await wait(o.page, 200); return o; };
 if (META.pack === "action") {
   // The look button changes the picture and nothing else, and the choice is saved.
@@ -212,15 +218,15 @@ if (GENRE === "action") {
     // Held: Space down for the whole jump. Tapped: down and up before the next step (the jump is cut at once).
     const peak = async (held) => {
       const { context, page } = await play();
-      const y0 = (await g(page)).player.y, s0 = await steps(page);
-      if (held) await page.keyboard.down("Space"); else await page.keyboard.press("Space");
-      let top = y0;
-      for (let k = 0; k < 400; k++) {
-        const [n, y] = await page.evaluate(() => [window.game.steps, window.game.player.y]);
-        top = Math.min(top, y);
-        if (n >= s0 + 50) break;
-      }
+      // The highest point is seen before every rule step: a read now and then can miss the top of the arc when a
+      // slow machine runs several steps a frame.
+      const y0 = (await g(page)).player.y;
+      await page.evaluate(() => { window.__top = window.game.player.y; globalThis.ghostBot = () => { window.__top = Math.min(window.__top, window.game.player.y); }; });
+      if (held) await page.keyboard.down("Space"); else await tapKey(page, "Space");
+      await page.waitForFunction((y) => window.game.player.y < y || window.game.screen !== "playing", y0, { timeout: 5000 }).catch(() => {});   // off the ground
+      await wait(page, 50 * 1000 / 60);
       await page.keyboard.up("Space");
+      const top = await page.evaluate(() => { globalThis.ghostBot = null; return window.__top; });
       await context.close();
       return y0 - top;
     };
@@ -231,12 +237,12 @@ if (GENRE === "action") {
   // Dash, slash and the charged shot.
   {
     const { context, page } = await play();
-    await page.keyboard.press("KeyK"); await wait(page, 80);
-    const d = (await g(page)).player;
-    await wait(page, 400);
-    await page.keyboard.press("KeyJ"); await wait(page, 60);
-    const a = (await g(page)).player;
-    await wait(page, 500);
+    await watch(page);
+    await page.keyboard.press("KeyK"); await wait(page, 480);
+    const dashing = (await seen(page)).filter((p) => p.state === "dash"), d = dashing.reduce((m, p) => (Math.abs(p.vx) > Math.abs(m.vx) ? p : m), { state: "idle", vx: 0 });
+    await watch(page);
+    await page.keyboard.press("KeyJ"); await wait(page, 560);
+    const a = { attacking: (await seen(page)).some((p) => p.attacking) };
     await page.keyboard.down("KeyL"); await wait(page, 1100);
     const charged = (await g(page)).player.charge;
     await page.keyboard.up("KeyL"); await wait(page, 50);
@@ -252,8 +258,10 @@ if (GENRE === "action") {
     await page.keyboard.down("ArrowLeft"); await wait(page, 900);
     await page.keyboard.down("Space"); await wait(page, 250);
     const onWall = (await g(page)).player.wall;
+    await watch(page);
     await page.keyboard.up("Space"); await page.keyboard.press("Space"); await wait(page, 60);
-    const s = await g(page);
+    const log = await seen(page), after = log.find((p) => (p.moves.walljump ?? 0) >= 1);    // the first step after the wall jump
+    const s = { ...(await g(page)), player: after ?? log.at(-1) };
     await page.keyboard.up("ArrowLeft");
     await context.close();
     record("move: wall jump", onWall === -1 && s.moves.walljump === 1 && s.player.vx > 0, `against the wall: ${onWall}; wall jumps ${s.moves.walljump ?? 0}, then moving ${s.player.vx > 0 ? "away from it" : "not away"} (vx ${s.player.vx})`);
@@ -348,11 +356,15 @@ if (GENRE === "metroidvania") {
   // nearest floor below its ledge, so it needs the second jump.
   {
     const { context, page } = await play();
-    const y0 = (await g(page)).player.y, st = await steps(page);
+    // The highest point, seen before every rule step (a read now and then can miss the top of the arc when a slow
+    // machine runs several steps a frame).
+    const y0 = (await g(page)).player.y;
+    await page.evaluate(() => { window.__top = window.game.player.y; globalThis.ghostBot = () => { window.__top = Math.min(window.__top, window.game.player.y); }; });
     await page.keyboard.down("Space");
-    let top = y0;
-    for (let k = 0; k < 400; k++) { const [m, y] = await page.evaluate(() => [window.game.steps, window.game.player.y]); top = Math.min(top, y); if (m >= st + 50) break; }
+    await page.waitForFunction((y) => window.game.player.y < y || window.game.screen !== "playing", y0, { timeout: 5000 }).catch(() => {});   // off the ground
+    await wait(page, 50 * 1000 / 60);
     await page.keyboard.up("Space");
+    const top = await page.evaluate(() => { globalThis.ghostBot = null; return window.__top; });
     await context.close();
     const full = y0 - top, T = s0.tile;
     const kc = map.findIndex((r) => r.includes("k")), kx = map[kc].indexOf("k");
@@ -537,11 +549,15 @@ if (GENRE === "cinematic") {
   {
     // A held jump stays under 3 tiles, so the 3-tile wall was climbed by its ledge (a grab, then a climb).
     const { context, page } = await play();
-    const y0 = (await g(page)).player.y, st = await steps(page);
+    // The highest point, seen before every rule step (a read now and then can miss the top of the arc when a slow
+    // machine runs several steps a frame).
+    const y0 = (await g(page)).player.y;
+    await page.evaluate(() => { window.__top = window.game.player.y; globalThis.ghostBot = () => { window.__top = Math.min(window.__top, window.game.player.y); }; });
     await page.keyboard.down("Space");
-    let top = y0;
-    for (let k = 0; k < 400; k++) { const [m, y] = await page.evaluate(() => [window.game.steps, window.game.player.y]); top = Math.min(top, y); if (m >= st + 50) break; }
+    await page.waitForFunction((y) => window.game.player.y < y || window.game.screen !== "playing", y0, { timeout: 5000 }).catch(() => {});   // off the ground
+    await wait(page, 50 * 1000 / 60);
     await page.keyboard.up("Space");
+    const top = await page.evaluate(() => { globalThis.ghostBot = null; return window.__top; });
     await context.close();
     const o = await upTop(), s = await g(o.page);
     await o.context.close();
