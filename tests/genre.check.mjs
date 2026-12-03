@@ -306,7 +306,9 @@ if (GENRE === "run-gun") {
     // The most player shots in the air at once, seen before every rule step (a slow machine runs several steps a frame,
     // and the spread may hit the gunner ahead before a single read after the pull).
     await page.evaluate(() => { window.__most = 0; globalThis.ghostBot = () => { window.__most = Math.max(window.__most, window.game.shots.filter((x) => x.from === "player").length); }; });
-    await page.keyboard.press("KeyJ"); await wait(page, 30);
+    await page.keyboard.press("KeyJ");
+    await page.waitForFunction((n) => window.game.stats.shots > n || window.game.screen !== "playing", before, { timeout: 5000 }).catch(() => {});   // the pull itself
+    await wait(page, 30);
     const s = await g(page);
     const three = await page.evaluate(() => { globalThis.ghostBot = null; return window.__most; });
     // A gunner up ahead shoots at the crate; a press made while hurt is dropped (no control), so the grenade is thrown
