@@ -387,7 +387,115 @@ if (GENRE === "metroidvania") {
     runs.map((r) => `relic ${r.relic}, key ${r.key}, ${r.doubleJumps} double jumps (at least 1), door opened ${r.unlocked}, ${r.rooms} of 7 rooms (at least 6)`).join("; "));
 }
 
-if (!["platformer", "tower-defense", "match3", "catch", "dodge", "action", "run-gun", "metroidvania"].includes(GENRE)) record("genre", false, `no genre checks for "${GENRE}" (ghost.json): add a block to tests/genre.check.mjs and a bot`);
+if (GENRE === "roguelite") {
+  // Floors from chunks: for 100 runs, every floor of the run's order can be crossed from the start to the way down
+  // (or the Warden), by walking, dropping and jumping (3 tiles up, 5 across) on tiles that hold, around spikes and
+  // loose floor. Worked out here from the chunk text, not by the bot.
+  const s0 = await (async () => {
+    const { context, page } = await open();
+    const s = await g(page);
+    s.plans = await page.evaluate(() => Array.from({ length: 100 }, (_, i) => Array.from({ length: window.game.floors }, (_, f) => window.game.planOf(i + 1, f + 1))));
+    await context.close();
+    return s;
+  })();
+  const crossable = (rows) => {
+    const W = rows[0].length, H = rows.length, at = (c, r) => (c < 0 || c >= W ? "#" : r < 0 || r >= H ? " " : rows[r][c]);
+    const solid = (c, r) => "#L|D".includes(at(c, r)), floor = (c, r) => at(c, r) === "#" || at(c, r) === "=";
+    const stand = (c, r) => !solid(c, r) && !solid(c, r - 1) && at(c, r) !== "^" && floor(c, r + 1);
+    const find = (ch) => { for (let r = 0; r < H; r++) { const c = rows[r].indexOf(ch); if (c >= 0) return [c, r]; } return null; };
+    const start = find("P"), goal = find("E") ?? find("K");
+    if (!start || !goal) return false;
+    const seen = new Set([start.join()]), q = [start];
+    while (q.length) {
+      const [c, r] = q.shift();
+      if (Math.abs(c - goal[0]) <= 1 && r === goal[1]) return true;
+      const next = [];
+      for (const d of [-1, 1]) {
+        if (stand(c + d, r)) next.push([c + d, r]);
+        else if (!solid(c + d, r) && !solid(c + d, r - 1)) for (let rr = r + 1; rr < H && !solid(c + d, rr); rr++) if (stand(c + d, rr)) { next.push([c + d, rr]); break; }
+      }
+      for (let dc = -5; dc <= 5; dc++) for (let dr = -3; dr <= 1; dr++) {
+        const c2 = c + dc, r2 = r + dr;
+        if ((!dc && dr >= 0) || !stand(c2, r2) || Math.abs(dc) > (dr <= -3 ? 2 : dr === -2 ? 3 : dr === -1 ? 4 : 5)) continue;
+        let clear = true;
+        for (let rr = Math.min(r2 - 1, r - 2); rr < r && clear; rr++) if (solid(c, rr)) clear = false;
+        for (let cc = c + Math.sign(dc); dc && cc !== c2 + Math.sign(dc) && clear; cc += Math.sign(dc)) for (const rr of dr < 0 ? [r2 - 1, r2] : [r - 2, r - 1]) if (solid(cc, rr)) clear = false;
+        if (clear) next.push([c2, r2]);
+      }
+      for (const n of next) if (!seen.has(n.join())) { seen.add(n.join()); q.push(n); }
+    }
+    return false;
+  };
+  const rowsOf = (plan) => Array.from({ length: 17 }, (_, r) => plan.map((n) => s0.chunks[n][r]).join(""));
+  const bad = [], orders = new Set();
+  s0.plans.forEach((floors, i) => floors.forEach((plan, f) => { orders.add(plan.join()); if (!crossable(rowsOf(plan))) bad.push(`run ${i + 1} floor ${f + 1} (${plan.join(" ")})`); }));
+  const chunkRows = Object.entries(s0.chunks).every(([, c]) => c.length === 17 && c.every((r) => r.length === c[0].length));
+  record("floors: every run's floors can be crossed", !bad.length && chunkRows && orders.size >= 100,
+    `${s0.plans.length} runs x ${s0.floors} floors from ${Object.keys(s0.chunks).length} chunks (17 rows each: ${chunkRows}); ${orders.size} different floors; ${bad.length ? `cannot cross: ${bad.slice(0, 4).join("; ")}` : "all crossable"}`);
+
+  // ?seed=N repeats a run: the same floors, and the same moves give the same game, step for step. Without it every run
+  // digs a new order.
+  {
+    const snap = `(game) => game.steps >= 900 && (window.__snap = JSON.stringify({ plan: game.plan, player: game.player, enemies: game.enemies, score: game.score, floor: game.floor }), true)`;
+    const runTo = async (query) => {
+      const { context, page } = await open(undefined, query);
+      const done = runBot(page, BOT, 60, snap);
+      await page.waitForFunction(() => window.__bot);
+      await press(page, "Play", false);
+      await done;
+      const out = await page.evaluate(() => window.__snap);
+      await context.close();
+      return out;
+    };
+    const a = await runTo("?seed=7"), b = await runTo("?seed=7");
+    const { context, page } = await open();
+    const seeds = [];
+    for (let i = 0; i < 2; i++) { await press(page, "Play", false); const s = await g(page); seeds.push([s.seed, s.plan.join(" ")]); await page.reload(); await page.waitForFunction(() => window.game?.ready); }
+    await context.close();
+    record("seed: ?seed repeats a run; each new run digs a new order", !!a && a === b && seeds[0][0] !== seeds[1][0] && seeds[0][1] !== seeds[1][1],
+      `?seed=7 twice, 900 steps of the bot: ${a === b ? "the same game" : "DIFFERENT"} (${JSON.parse(a ?? "{}").player?.x} / ${JSON.parse(b ?? "{}").player?.x}); new runs: seed ${seeds[0][0]} (${seeds[0][1]}) then seed ${seeds[1][0]} (${seeds[1][1]})`);
+  }
+
+  // Boons: after the first floor the rules wait on three boons; the one taken does what it says, and the hero carries
+  // it (and life and knives) to the next floor.
+  {
+    const { context, page } = await open(undefined, "?seed=2");
+    const done = runBot(page, BOT, 120, `(game) => !!game.picking`);
+    await page.waitForFunction(() => window.__bot);
+    await press(page, "Play", false);
+    await done;
+    const before = await g(page);
+    await wait(page, 300);
+    const still = await g(page);
+    const pickable = (before.picking ?? []).map((id, i) => [id, i]).filter(([id]) => id !== "leech");
+    const [id, i] = pickable[0] ?? [];
+    if (id) await page.keyboard.press(`Digit${i + 1}`);
+    await wait(page, 100);
+    const after = await g(page);
+    await context.close();
+    const p0 = before.player, p1 = after.player;
+    const effect = {
+      vigor: p1.maxHp === p0.maxHp + 3 && p1.hp === Math.min(p1.maxHp, p0.hp + 3),
+      edge: p1.damage.every((d, k) => d === p0.damage[k] + 1),
+      quiver: after.knives === before.knives + 4,
+      fleet: p1.run === p0.run + 20 && p1.rollCool < p0.rollCool,
+      wings: !p0.doubleJump && p1.doubleJump,
+    }[id];
+    record("boons: three to choose, the one taken applies and carries on", before.picking?.length === 3 && still.player.x === p0.x && still.timeLeft === before.timeLeft && !!effect && after.floor === 2 && after.picking === null && after.boons.includes(id),
+      `offered ${before.picking?.join(", ")} (rules waiting: ${still.player.x === p0.x && still.timeLeft === before.timeLeft}); took ${id}: ${effect ? "applied" : "NOT applied"} (life ${p0.hp}/${p0.maxHp} -> ${p1.hp}/${p1.maxHp}, sword ${p0.damage} -> ${p1.damage}, knives ${before.knives} -> ${after.knives}, run ${p0.run} -> ${p1.run}, double jump ${p1.doubleJump}); now floor ${after.floor}`);
+  }
+
+  // The bot plays two whole runs on fixed seeds: three floors and the Warden, on one life.
+  const summary = (e) => ({ won: e.won, seed: e.seed, floor: e.floor, score: e.score, life: `${e.player.hp}/${e.player.maxHp}`, gameSeconds: +(600 - e.timeLeft).toFixed(1),
+    boons: e.boons.join(" "), kills: e.kills, gold: e.gold, rolls: e.moves.roll ?? 0, knives: e.moves.throw ?? 0, hurt: e.hurtLog.join("; ") });
+  for (const seed of [3, 8]) await playtest(1, 300, `?seed=${seed}`, summary);
+  record("bot: wins runs on two seeds", balance.length === 2 && balance.every((r) => r.won && !r.errors),
+    balance.map((r) => `seed ${r.seed}: ${r.won ? "won" : `LOST on floor ${r.floor}`} in ${r.gameSeconds} s game time, life ${r.life}, boons ${r.boons}${r.botError ? `, bot error ${r.botError}` : ""}`).join("; "));
+  record("bot: the run asks for the moves", balance.every((r) => r.rolls >= 3 && r.kills >= 8),
+    balance.map((r) => `seed ${r.seed}: ${r.rolls} rolls (at least 3), ${r.kills} kills (at least 8), ${r.knives} knives`).join("; "));
+}
+
+if (!["platformer", "tower-defense", "match3", "catch", "dodge", "action", "run-gun", "metroidvania", "roguelite"].includes(GENRE)) record("genre", false, `no genre checks for "${GENRE}" (ghost.json): add a block to tests/genre.check.mjs and a bot`);
 
 await close();
 await writeFile(path.join(OUT, "genre.json"), JSON.stringify({ checks, balance }, null, 2));

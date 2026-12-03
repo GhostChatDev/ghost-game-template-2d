@@ -160,9 +160,9 @@ const CHUNKS = {
     "                        ",
     "                        ",
     "           o            ",
-    "                s       ",
+    "                        ",
     "      ####LLL#####      ",
-    "      ####^^^#####      ",
+    "      ####^^^#####   s  ",
     "########################",
     "########################",
   ],
@@ -212,10 +212,10 @@ const FLOORS = [3, 4, 4];                               // middle chunks per flo
 const MOVES = {
   hp: 8, run: 130, jump: 350, iframes: 1, airControl: 0.9,
   roll: 250, rollTime: 0.34, rollCool: 0.35,
-  melee: { reach: 30, height: 18, time: 0.26, active: [0.3, 0.75], combo: [1, 1, 2], window: 0.3, knock: 110 },
+  melee: { reach: 30, height: 30, time: 0.26, active: [0.3, 0.75], combo: [1, 1, 2], window: 0.3, knock: 110 },
   thrown: { speed: 300, up: 40, damage: 2, cost: 1, kind: "knife" },
 };
-const KINDS = { grunt: { hp: 3, speed: 38, score: 100 }, gunner: { hp: 2, rate: 2, shot: 130, score: 150 }, flyer: { hp: 1, score: 80 },
+const KINDS = { grunt: { hp: 3, speed: 38, touch: 0, score: 100 }, gunner: { hp: 2, rate: 2, shot: 130, score: 150 }, flyer: { hp: 1, score: 80 },
   brute: { hp: 7, score: 400 }, boss: { hp: 34, speed: 56, shot: 150, damage: 1, score: 5000 } };
 const ROUND_S = ROUND ?? 600, KNIVES = 4, GOLD = 25, FLASK = 3;
 // Boons: one of three after each floor. A boon taken does not come up again unless it stacks.
@@ -461,7 +461,8 @@ const r1 = (v) => +v.toFixed(1);
 Object.defineProperty(window, "game", { value: Object.freeze({
   get screen() { return loop.screen; }, get score() { return score; }, get best() { return loop.best; },
   get lives() { return lives; }, get timeLeft() { return +timeLeft.toFixed(2); }, get won() { return won; }, get look() { return look; },
-  get player() { const p = world.p; return { x: r1(p.x), y: r1(p.y), w: p.w, h: p.h, vx: r1(p.vx), vy: r1(p.vy), hp: p.hp, maxHp: p.maxHp, onGround: p.onGround, state: p.state, face: p.face, alive: p.alive, jumps: p.jumps, attacking: p.attackT > 0, rolling: p.rollT > 0, inv: r1(p.inv), doubleJump: !!p.m.doubleJump, damage: p.m.melee.combo }; },
+  get player() { const p = world.p; return { x: r1(p.x), y: r1(p.y), w: p.w, h: p.h, vx: r1(p.vx), vy: r1(p.vy), hp: p.hp, maxHp: p.maxHp, onGround: p.onGround, state: p.state, face: p.face, alive: p.alive, jumps: p.jumps, attacking: p.attackT > 0, rolling: p.rollT > 0, inv: r1(p.inv), doubleJump: !!p.m.doubleJump, damage: p.m.melee.combo, run: p.m.run, rollCool: p.m.rollCool }; },
+  planOf: (s, f) => floorPlan(s, f),                                   // the chunks of floor f in run s (for the checks)
   get seed() { return seed; }, get floor() { return floor; }, get floors() { return FLOORS.length; }, get plan() { return [...plan]; }, get chunks() { return CHUNKS; },
   get picking() { return picking ? picking.map((b) => b.id) : null; }, get boons() { return [...taken]; }, get knives() { return world.p.ammo2; }, get gold() { return gold; }, get kills() { return kills; },
   get enemies() { return world.enemies.filter((e) => e.alive).map((e) => ({ kind: e.kind, x: r1(e.x), y: r1(e.y), w: e.w, h: e.h, hp: e.hp, state: e.state, awake: !!e.awake, vx: r1(e.vx), face: e.face })); },

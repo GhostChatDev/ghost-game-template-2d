@@ -28,6 +28,7 @@ every action folder, checked by `tests/shared.check.mjs`). Each has two looks fr
 | `action/` | Arc Blade: dash, a three-hit slash combo, a charged buster shot, wall jumps; a boss that dashes, leaps and slams | fast action platformers |
 | `run-gun/` | Iron Rain: aim eight ways, crouch, crates with the spread and heavy guns, grenades, hostages to free, a tank at the end | run-and-gun shooters |
 | `metroidvania/` | Gloam Keep: flip-screen rooms and a map, a whip that strikes bolts from the air, an axe that costs hearts, candles, shrines, a relic (double jump) that reaches the key, a locked door, the Gargoyle in its sealed throne room | castle explorers |
+| `roguelite/` | Hollow Descent: three floors dug from hand-made chunks in a new order every run (`?seed=N` repeats one), a sword combo, a roll nothing can hurt, throwing knives, one of three boons after each floor, one life, the Warden in a hall that seals behind you | run-based action, roguelites |
 
 The genre starters keep their rules engine-free (plain JavaScript in `step(dt)`, reading keys through
 `src/input.js`); Phaser only draws. That keeps the rules testable and lets a bot play them.
