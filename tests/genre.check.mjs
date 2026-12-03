@@ -3,6 +3,7 @@
 //   node tests/genre.check.mjs <folder>     (<folder>/ghost.json: { "genre", "bot" })
 import { mkdir, writeFile, readFile } from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { start, g, press, screenIs, runBot } from "./lib.mjs";
 
 const FOLDER = process.argv[2];
@@ -623,7 +624,123 @@ if (GENRE === "cinematic") {
     runs.map((r) => `${r.rooms} of 6 rooms, lanterns ${r.lanterns}, ${r.climbs} ledge climbs (at least 2), ${r.carefulSpikes} spike tiles crossed carefully (at least 4), ${r.parries} parries (at least 3), gates opened ${r.gates} (at least 2), ${r.crumbled} loose tiles fell, door opened ${r.unlocked}, ${r.kills} of ${n("G") + n("Q")} wardens beaten`).join("; "));
 }
 
-if (!["platformer", "tower-defense", "match3", "catch", "dodge", "action", "run-gun", "metroidvania", "roguelite", "cinematic"].includes(GENRE)) record("genre", false, `no genre checks for "${GENRE}" (ghost.json): add a block to tests/genre.check.mjs and a bot`);
+if (GENRE === "fighter") {
+  // ---- the rules, on src/fight.js itself: exact presses at exact steps, no rival AI unless asked ----
+  const { MOVES, createDuel, stepDuel, think } = await import(pathToFileURL(path.resolve(FOLDER, "src", "fight.js")).href);
+  const s0 = await (async () => { const { context, page } = await open(); const s = await g(page); await context.close(); return s; })();
+  const STEP = 1 / 60;
+  // A duel with the two fighters `gap` apart; a(i, duel) and b(i, duel) give each step's controls.
+  const duelOf = ({ gap = 40, steps = 120, a = () => ({}), b = () => ({}), seed = 3, hp } = {}) => {
+    const d = createDuel({ seed, hp }); d.b.x = d.a.x + gap; const log = [];
+    for (let i = 0; i < steps && !d.over; i++) { stepDuel(d, a(i, d) ?? {}, b(i, d) ?? {}, STEP); for (const e of d.events) log.push({ i, ...e }); }
+    return { d, log, n: (type, who) => log.filter((e) => e.type === type && (!who || e.who === who)).length };
+  };
+
+  // Combos: press Cut again as each cut lands: cut, slash, a rising cut that knocks the foe down; the foe gets up
+  // untouchable for a moment. Cutting as fast as the cuts allow, without the chain, does not lock a foe: the blade
+  // passes over a fallen fighter and a launched one takes one hit.
+  {
+    const r = duelOf({ steps: 120, a: (i, d) => ({ light: i === 0 || (d.a.state === "attack" && d.a.landed) }) });
+    const hits = r.log.filter((e) => e.type === "hit" && e.from === "you");
+    const down = r.log.some((e) => e.who === "rival" && e.type === "land" && e.hard);
+    record("combo: three cuts chain, the last knocks the foe down", hits.map((h) => h.move).join(",") === "cut,slash,rising" && hits.at(-1).combo === 3 && down && r.d.b.hp === 100 - 5 - 6 - 11,
+      `hits ${hits.map((h) => `${h.move} ${h.damage} (combo ${h.combo})`).join(", ")}; knocked down ${down}; foe life ${r.d.b.hp}/100`);
+    const mash = duelOf({ steps: 60 * 10, a: (i, d) => ({ light: true, dir: Math.abs(d.b.x - d.a.x) > 40 ? Math.sign(d.b.x - d.a.x) : 0 }) });
+    record("combo: no endless lock", mash.d.a.stats.bestCombo <= 3 && mash.d.a.stats.hits >= 6 && mash.n("getup", "rival") >= 2,
+      `10 s of cutting at a passive foe: ${mash.d.a.stats.hits} hits, longest combo ${mash.d.a.stats.bestCombo} (at most 3), the foe got up ${mash.n("getup", "rival")} times`);
+  }
+
+  // Guard: a block held early stops a cut (no damage) and shoves; raised just before the blow it is a parry: the
+  // attacker reels, and a cut on a reeling fighter is a counter for extra damage. A heavy blow breaks a held guard.
+  {
+    const cut = (i) => ({ light: i === 20 });
+    const held = duelOf({ steps: 60, a: cut, b: () => ({ block: true }) });
+    const parried = duelOf({ steps: 90, a: cut, b: (i) => ({ block: i >= 20 + Math.round(MOVES.light[0].startup * 60) - 3, light: i === 40 }) });
+    const counter = parried.log.find((e) => e.type === "hit" && e.from === "rival");
+    const heavy = duelOf({ steps: 60, a: (i) => ({ heavy: i === 20 }), b: () => ({ block: true }) });
+    record("guard: block, parry and counter, a heavy breaks a guard",
+      held.n("block", "rival") === 1 && held.d.b.hp === 100 && parried.n("parry", "rival") === 1 && counter?.counter && counter.damage === Math.round(MOVES.light[0].damage * MOVES.counter) && heavy.n("guardbreak", "rival") === 1 && heavy.d.b.state === "reel",
+      `held block: ${held.n("block", "rival")} blocked, life ${held.d.b.hp}/100; late block: ${parried.n("parry", "rival")} parry, the attacker ${parried.log.find((e) => e.type === "parry") ? "reeled" : "did not reel"}, counter ${counter ? `${counter.damage} damage (a plain cut is ${MOVES.light[0].damage})` : "none"}; heavy on a held guard: ${heavy.n("guardbreak", "rival")} guard break, foe ${heavy.d.b.state}`);
+  }
+
+  // Dodge: a dodge started as the blow comes makes it miss (its safe moment); one too late does not.
+  {
+    const at = (late) => duelOf({ steps: 60, a: (i) => ({ heavy: i === 10 }), b: (i) => { const at = 10 + Math.round(MOVES.heavy.startup * 60) - (late ? -2 : 4); return { dodge: i === at, dir: i === at ? 1 : 0 }; } });
+    const early = at(false), late = at(true);
+    record("dodge: a dodge in time makes a blow miss, a late one does not", early.n("evade", "rival") === 1 && early.d.b.hp === 100 && late.d.b.hp < 100,
+      `in time: ${early.n("evade", "rival")} evaded, life ${early.d.b.hp}/100; too late: life ${late.d.b.hp}/100`);
+  }
+
+  // The duel AI (both fighters with a deep life so the minute runs out): against a player who swings at it every 0.8 s
+  // (a cut, then a heavy blow), the sharpest rival blocks,
+  // parries and dodges, and counters while the player reels; the first rival lets more blows through.
+  {
+    const vs = (lv) => { const mem = { wait: 0 }; const r = duelOf({ steps: 60 * 60, seed: 9, hp: [5000, 5000], a: (i, d) => ({ light: i % 96 === 0, heavy: i % 96 === 48, dir: Math.abs(d.b.x - d.a.x) > 44 ? Math.sign(d.b.x - d.a.x) : 0 }), b: (i, d) => think(d, d.b, d.a, lv, mem) });
+      return { ...r, answers: mem.stats?.answers ?? {} }; };
+    const hard = vs(s0.rivals.at(-1).ai), easy = vs(s0.rivals[0].ai);
+    const counters = hard.d.b.stats.counters, answered = (x) => (x.answers.block ?? 0) + (x.answers.parry ?? 0) + (x.answers.dodge ?? 0);
+    record("duel AI: blocks, parries, dodges and counters", hard.n("block", "rival") >= 1 && hard.n("parry", "rival") >= 1 && hard.n("dodge", "rival") >= 1 && counters >= 1 && hard.d.a.stats.hits < hard.d.a.stats.swings,
+      `${s0.rivals.at(-1).name} against a cut or a heavy every 0.8 s for 60 s: ${hard.n("block", "rival")} blocks, ${hard.n("parry", "rival")} parries, ${hard.n("dodge", "rival")} dodges, ${counters} counters; the player landed ${hard.d.a.stats.hits} of ${hard.d.a.stats.swings} blows (${s0.rivals[0].name}: ${easy.d.a.stats.hits} of ${easy.d.a.stats.swings})`);
+  }
+
+  // ---- in the page ----
+  // The finishing blow: the bot plays to the first knock-out; the duel slows down and the screen shakes.
+  {
+    const { context, page } = await open();
+    const done = runBot(page, BOT, 120, `(game) => game.over !== null`);
+    await page.waitForFunction(() => window.__bot);
+    await press(page, "Play", false);
+    await done;
+    const k = await g(page);
+    await wait(page, 300);
+    await page.screenshot({ path: path.join(OUT, "finisher.png") });
+    const k2 = await g(page);
+    await wait(page, 3000);
+    const k3 = await g(page);
+    await context.close();
+    record("finisher: the last blow falls in slow motion, the screen shakes, the next duel follows", k.over === "you" && k.slowmo > 0.5 && k.shake > 0.5 && k2.slowmo > 0 && k3.stage === 2 && k3.phase === "fight" && k3.foe.hp === k3.rivals[1].hp,
+      `knock-out by ${k.over}: slow motion ${k.slowmo} s, shake ${k.shake}; 0.3 s later slow motion ${k2.slowmo} s; 3 s later duel ${k3.stage} of ${k3.stages} against ${k3.rival.name} (${k3.foe.hp} life)`);
+  }
+
+  // The looks: Shadow, Pixel and Painted from the same duel; the Look button cycles them and the choice is saved.
+  {
+    const { context, page } = await open(undefined, "?look=shadow");
+    const shots = [], seen = [];
+    for (let i = 0; i < 3; i++) {
+      seen.push((await g(page)).look); shots.push(await page.locator("canvas").screenshot());
+      await page.locator('button[data-action="look"]').first().click(); await page.waitForTimeout(300);
+    }
+    await page.locator('button[data-action="look"]').first().click(); await page.waitForTimeout(300);   // shadow -> pixel
+    await page.goto(page.url().split("?")[0]); await page.waitForFunction(() => window.game?.ready);
+    const kept = (await g(page)).look;
+    await context.close();
+    const differ = !shots[0].equals(shots[1]) && !shots[1].equals(shots[2]) && !shots[0].equals(shots[2]);
+    record("looks: Shadow, Pixel and Painted, saved", seen.join(",") === "shadow,pixel,painted" && differ && kept === "pixel",
+      `${seen.join(" -> ")} (each picture different: ${differ}); after a reload: ${kept}`);
+  }
+
+  // A player who does nothing loses to the first rival.
+  {
+    const { context, page } = await open();
+    await press(page, "Play", false);
+    await page.waitForFunction(() => window.game.lives < 3 || window.game.screen !== "playing", null, { timeout: 60000 }).catch(() => {});
+    const s = await g(page);
+    await context.close();
+    record("idle: standing still loses a duel", s.lives === 2 && s.stage === 1 && s.beaten.length === 0, `lives ${s.lives}, duel ${s.stage}, rivals beaten ${s.beaten.length}, the first rival's life ${s.foe.hp}/${s.foe.maxHp}`);
+  }
+
+  // The bot fights the whole ladder.
+  const runs = await playtest(1, 300, "", (e) => ({ won: e.won, score: e.score, lives: e.lives, gameSeconds: +(300 - e.timeLeft).toFixed(1),
+    duels: e.beaten.map((b) => `${b.name} ${b.life}/100${b.tries > 1 ? ` (${b.tries} tries)` : ""}`).join(", "),
+    hits: e.player.stats.hits, swings: e.player.stats.swings, bestCombo: e.player.stats.bestCombo, blocks: e.player.stats.blocks, parries: e.player.stats.parries,
+    dodges: e.player.stats.dodges, counters: e.player.stats.counters, guardBreaks: e.player.stats.guardBreaks, rivalAnswers: Object.entries(e.answers).map(([k, v]) => `${k} ${v}`).join(", ") }));
+  record("bot: beats all three rivals", runs.every((r) => r.won && !r.errors),
+    runs.map((r) => `run ${r.run}: ${r.won ? "won" : "LOST"} in ${r.gameSeconds} s game time, ${r.lives} lives left (${r.duels})${r.botError ? `, bot error ${r.botError}` : ""}`).join("; "));
+  record("bot: the duels ask for every move", runs.every((r) => r.bestCombo >= 3 && r.parries >= 1 && r.counters >= 1 && r.guardBreaks >= 1 && r.dodges >= 1 && r.blocks >= 1),
+    runs.map((r) => `combo ${r.bestCombo} (at least 3), ${r.parries} parries, ${r.counters} counters, ${r.guardBreaks} guard breaks, ${r.dodges} dodges, ${r.blocks} blocks (each at least 1); the rivals answered ${r.rivalAnswers}`).join("; "));
+}
+
+if (!["platformer", "tower-defense", "match3", "catch", "dodge", "action", "run-gun", "metroidvania", "roguelite", "cinematic", "fighter"].includes(GENRE)) record("genre", false, `no genre checks for "${GENRE}" (ghost.json): add a block to tests/genre.check.mjs and a bot`);
 
 await close();
 await writeFile(path.join(OUT, "genre.json"), JSON.stringify({ checks, balance }, null, 2));

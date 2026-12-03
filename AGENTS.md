@@ -2,7 +2,7 @@
 
 ## Rules
 - Start a 2D browser game with one command, from the starter closest to the genre (`platformer`, `tower-defense`,
-  `match3`, `action`, `run-gun`, `metroidvania`, `roguelite`, `cinematic`, or `phaser` / `littlejs` for anything else; see README):
+  `match3`, `action`, `run-gun`, `metroidvania`, `roguelite`, `cinematic`, `fighter`, or `phaser` / `littlejs` for anything else; see README):
   `node tools/new-game.mjs --from platformer --name cave-run --title "Cave Run" [--repo ../cave-run]`.
   It copies the folder, gives the game its own title, manifest and save slots, copies the bot, adds it to CI, and
   writes `<name>/PRODUCT.md` to fill in first. Never copy a folder by hand: two games on one site would share saves.
@@ -53,6 +53,12 @@
 - `cinematic/src/main.js`: `LEVEL` (3 x 2 rooms of 30 x 17 tiles), the careful step (Shift: slow, crosses spikes, stops at
   edges), falls (`fallHurt` / `fallKill` tiles), plates and gates (`GATE_S`), wardens that block while ready (`block: 1`)
   and the captain's key. Keep every drop on the way at most 3 tiles and every wall at most 4 (the bot plans with those).
+- `fighter/` (Dusk Duel, not in the action pack): `src/fight.js` (the engine-free duel: moves and their frame data
+  in `MOVES`, combos, block, parry, counter, guard break, dodge, knock-down, the slow-motion finish, and the duel AI
+  `think()`), `src/draw.js` (the Shadow, Pixel and Painted looks, poses, trails, sparks, shake, drawn in code),
+  `src/view.js` (Phaser glue), `src/main.js` (`RIVALS`: the ladder of three, each with life and AI levels; score,
+  lives, sound, HUD). A cut's `stun` must stay longer than the step into its chain's next cut and shorter than its
+  own recovery plus a fresh cut (the genre check "no endless lock"); keep a fallen or launched fighter out of reach.
 - `tests/shared.check.mjs`: the shared files are byte for byte the same where they should be
 - `tests/contract.check.mjs`: 31 browser checks for one folder, phone and computer
 - `tests/genre.check.mjs`: genre rules and a bot playtest with a balance table; `tests/bots/`: one bot per folder;

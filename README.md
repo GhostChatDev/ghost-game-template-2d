@@ -31,6 +31,13 @@ every action folder, checked by `tests/shared.check.mjs`). Each has two looks fr
 | `roguelite/` | Hollow Descent: three floors dug from hand-made chunks in a new order every run (`?seed=N` repeats one), a sword combo, a roll nothing can hurt, throwing knives, one of three boons after each floor, one life, the Warden in a hall that seals behind you | run-based action, roguelites |
 | `cinematic/` | Lantern Halls: weighty, careful moves (a held jump under 3 tiles, ledges to catch and climb, a careful step that crosses spikes and stops at edges, falls of 4 tiles hurt and 8 kill), crumbling floors, plates that lift gates for 5 s, sword duels with wardens that block while ready (parry their strike, cut while they reel), a captain who carries the key, lanterns to come back to | careful platformers, sword-duel adventures |
 
+One more starter stands on its own (its own rules file, not the action core), with three looks from the same rules:
+**Shadow** (ink silhouettes against the sky, only the blades and sparks in colour), **Pixel** and **Painted**.
+
+| Folder | Game | Pick it for |
+|---|---|---|
+| `fighter/` | Dusk Duel: one-on-one sword duels on a bridge at dusk against three rivals in a row (Ash, Wren, Kestrel), each sharper; a three-cut combo that knocks down, a heavy blow that breaks a guard, block, a parry that makes the attacker reel, counters for extra damage, a dodge that blows pass through, slash trails and sparks, screen shake, and a slow-motion finishing blow; a duel AI that blocks, parries, dodges and counters at its own levels | fighting games, duels, boss fights |
+
 The genre starters keep their rules engine-free (plain JavaScript in `step(dt)`, reading keys through
 `src/input.js`); Phaser only draws. That keeps the rules testable and lets a bot play them.
 
