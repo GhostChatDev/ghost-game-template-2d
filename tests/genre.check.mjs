@@ -303,9 +303,13 @@ if (GENRE === "run-gun") {
       `up: (${upShot?.vx}, ${upShot?.vy}); up-right: (${diag?.vx}, ${diag?.vy}); crouched ${c.crouch}, ${c.h} px tall, moving ${c.vx}`);
   }
 
-  // The first crate gives the spread gun (three shots a pull) and a grenade blows up where it lands.
+  // A grenade blows up where it lands, and the first crate gives the spread gun (three shots a pull). The grenade is
+  // thrown at the start, before any enemy is in reach: a press made while hurt, dead or coming back is not a throw.
   {
     const { context, page } = await play();
+    const g0 = (await g(page)).grenades, hurts0 = (await g(page)).stats.hurts;
+    await page.keyboard.press("KeyK"); await wait(page, 1500);
+    const e = await g(page);
     await page.keyboard.down("ArrowRight");
     await page.waitForFunction(() => window.game.weapon.name !== "pistol" || window.game.player.x > 260 || window.game.screen !== "playing", null, { timeout: 30000 }).catch(() => {});
     await page.keyboard.up("ArrowRight");
@@ -319,21 +323,9 @@ if (GENRE === "run-gun") {
     await wait(page, 30);
     const s = await g(page);
     const three = await page.evaluate(() => { globalThis.ghostBot = null; return window.__most; });
-    // A gunner up ahead shoots at the crate; a press made while hurt is dropped (no control), so the grenade is thrown
-    // once the player is in control again, and pressed again only if a shot landed in between.
-    const g0 = s.grenades;
-    let e, tries = 0;
-    do {
-      tries++;
-      await page.waitForFunction(() => window.game.player.state !== "hurt" || window.game.screen !== "playing", null, { timeout: 5000 }).catch(() => {});
-      const hp = (await g(page)).player.hp;
-      await page.keyboard.press("KeyK"); await wait(page, 1500);
-      e = await g(page);
-      if (e.grenades !== g0 || e.player.hp === hp || e.screen !== "playing") break;
-    } while (tries < 3);
     await context.close();
-    record("weapons: a crate's spread gun and a grenade", w.name === "spread" && three === 3 && e.stats.shots === before + 1 && e.grenades === g0 - 1 && e.moves.boom === 1,
-      `crate gave: ${w.name} (${w.ammo} rounds); one pull: ${three} shots; grenades ${g0} -> ${e.grenades}, blasts ${e.moves.boom ?? 0} (pressed ${tries} time(s): a press while hurt is dropped)`);
+    record("weapons: a crate's spread gun and a grenade", w.name === "spread" && three === 3 && s.stats.shots === before + 1 && e.grenades === g0 - 1 && e.moves.boom === 1 && e.stats.hurts === hurts0,
+      `grenades ${g0} -> ${e.grenades}, blasts ${e.moves.boom ?? 0} (hurt meanwhile: ${e.stats.hurts - hurts0}); crate gave: ${w.name} (${w.ammo} rounds); one pull: ${three} shots`);
   }
 
   // The bot plays the stage: it must destroy the tank, free hostages on the way, and use grenades.
