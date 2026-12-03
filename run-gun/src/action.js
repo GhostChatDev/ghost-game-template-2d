@@ -86,7 +86,7 @@ export const MOVES = {
   fallHurt: 0, fallKill: 0,                                  // landing from this many tiles hurts / kills (0: never)
   careful: 0,                                                // walking slower than this crosses spikes unhurt (0: never)
   spikes: 1,                                                 // damage from spikes (a big number kills)
-  melee: null,     // { reach, height, time, active: [from, to] share of time, combo: [damage...], window, knock, reflect }
+  melee: null,     // { reach, height, time, active: [from, to] share of time, combo: [damage...], window, knock, reflect, cut }
   gun: null,       // { speed, rate, damage, aim8, spread: [angles], charge: seconds, bigDamage, life, ammo }
   thrown: null,    // { speed, up, damage, cost, kind, boom } a sub-weapon thrown in an arc (Special); boom: it explodes (radius)
   parry: 0,        // seconds a parry (Up, or Dash while a guard is near) stays up
@@ -115,7 +115,7 @@ export const KINDS = {
 };
 export function spawnEnemy(world, kind, x, y) {
   const k = { ...KINDS[kind], ...world.kinds[kind] };
-  const e = { kind, k, x, y, w: k.w, h: k.h, vx: 0, vy: 0, hp: k.hp, maxHp: k.hp, face: -1, alive: true, state: "idle", t: 0, cd: 0.6 + world.rnd() * 0.8,
+  const e = { kind, k, x, y, x0: x, w: k.w, h: k.h, vx: 0, vy: 0, hp: k.hp, maxHp: k.hp, face: -1, alive: true, state: "idle", t: 0, cd: 0.6 + world.rnd() * 0.8,
     hitT: 0, home: { x, y }, phase: 0, id: world.nextId++ };
   world.enemies.push(e);
   return e;
@@ -242,7 +242,7 @@ function stepPlayer(world, ctl, dt) {
   // Move, then work out what we are touching.
   const wasGround = p.onGround, vyBefore = p.vy;
   const hit = moveBody(lv, p, p.vx * dt, p.vy * dt);
-  if (hit.x) { p.vx = 0; if (p.dashT > 0) p.dashT = 0; }
+  if (hit.x) { p.vx = 0; if (p.dashT > 0) p.dashT = 0; if (world.keys > 0) unlock(world, p, hit.x); }
   if (hit.y) p.vy = 0;
   p.onGround = grounded(lv, p) && p.vy >= 0;
   if (p.onGround) {
@@ -274,6 +274,19 @@ function stepPlayer(world, ctl, dt) {
   }
   p.state = p.dashT > 0 ? "dash" : p.rollT > 0 ? "roll" : p.hurtT > 0 ? "hurt" : p.attackT > 0 ? "attack" : p.wall && p.vy > 0 ? "wall"
     : !p.onGround ? (p.vy < 0 ? "jump" : "fall") : p.crouch ? "crouch" : Math.abs(p.vx) > 8 ? "run" : "idle";
+}
+// Walking into a locked door with a key opens the whole door (every door tile in that column) and uses the key.
+function unlock(world, p, side) {
+  const lv = world.lv, c = Math.floor((p.x + side * (p.w / 2 + 2)) / TILE);
+  for (let r = Math.floor((p.y - p.h) / TILE); r <= Math.floor((p.y - 1) / TILE); r++) if (lv.get(c, r) === 6) {
+    let top = r, bottom = r;
+    while (lv.get(c, top - 1) === 6) top--;
+    while (lv.get(c, bottom + 1) === 6) bottom++;
+    for (let k = top; k <= bottom; k++) lv.set(c, k, 0);
+    world.keys--;
+    say(world, "unlock", c * TILE + TILE / 2, (bottom + 1) * TILE);
+    return;
+  }
 }
 function standingOnPlatform(lv, p) {
   const r = Math.floor((p.y + 0.5) / TILE);
@@ -326,8 +339,10 @@ function melee(world, p, ctl, dt) {
     const backstab = w.backstab && e.face === p.face ? w.backstab : 1;
     damageEnemy(world, e, damage * backstab, p.face, w.knock ?? 90);
   }
-  if (w.reflect) for (const s of world.shots) if (s.from === "enemy" && s.life > 0 && Math.abs(s.x - box.x) < box.w / 2 + s.r && s.y > box.y - box.h && s.y < box.y) {
-    s.from = "player"; s.vx = -s.vx * 1.3; s.vy = -s.vy; s.damage = (s.damage ?? 1) * 2; say(world, "reflect", s.x, s.y);
+  // reflect: enemy shots fly back for double damage; cut: they are struck from the air (never a ground wave).
+  if (w.reflect || w.cut) for (const s of world.shots) if (s.from === "enemy" && s.life > 0 && !(w.cut && !w.reflect && s.ground) && Math.abs(s.x - box.x) < box.w / 2 + s.r && s.y > box.y - box.h - s.r && s.y < box.y + s.r) {
+    if (w.reflect) { s.from = "player"; s.vx = -s.vx * 1.3; s.vy = -s.vy; s.damage = (s.damage ?? 1) * 2; say(world, "reflect", s.x, s.y); }
+    else { s.life = 0; say(world, "cut", s.x, s.y); }
   }
   // Loose tiles and breakables (a game marks them as items with .breakable) break under a swing.
   for (const it of world.items) if (it.breakable && !it.taken && Math.abs(it.x - box.x) < box.w / 2 + 6 && it.y > box.y - box.h - 6 && it.y < box.y + 6) world.events.push({ type: "break", item: it });
@@ -462,8 +477,15 @@ function duelThink(world, e, dt, dx, sees) {
 // The boss: three moves in turn: a dash across the floor, a leap with a spread of shots, a ground slam with a wave.
 function bossThink(world, e, dt, dx, sees) {
   const k = e.k;
-  if (!sees && e.state === "idle") { e.vx = 0; return; }
+  // Once awake it keeps fighting while you live, even from a doorway or the edge of the screen (no free hits).
+  if (!sees && e.state === "idle" && (!e.awake || !world.p.alive)) { e.vx = 0; return; }
   e.awake = true;
+  // In a castle of rooms the boss keeps to its own room.
+  const room = world.camera.room;
+  if (room) {
+    const w = room[0] * TILE, left = Math.floor(e.x0 / w) * w + e.w / 2 + 1, right = left + w - e.w - 2;
+    if (e.x < left) { e.x = left; e.vx = Math.max(0, e.vx); } else if (e.x > right) { e.x = right; e.vx = Math.min(0, e.vx); }
+  }
   const enraged = e.hp < e.maxHp / 2;
   if (e.state === "idle") { e.vx = 0; e.face = Math.sign(dx) || e.face; if (e.cd <= 0) { e.phase = (e.phase + 1) % 3; e.state = ["dash", "leap", "slam"][e.phase] + "-windup"; e.t = enraged ? 0.35 : 0.6; say(world, "bosswarn", e.x, e.y); } return; }
   if (e.state === "dash-windup" && e.t <= 0) { e.state = "dash"; e.t = 0.75; say(world, "dash", e.x, e.y); }

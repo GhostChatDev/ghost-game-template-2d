@@ -54,7 +54,7 @@ export function createArt(look, theme = {}) {
   function react(events, world) {
     for (const e of events) {
       const x = e.x, y = e.y;
-      if (e.type === "hit" || e.type === "spark" || e.type === "reflect") add(e.type === "hit" ? 7 : 4, () => ({ k: "spark", x, y, vx: (R() - 0.5) * 220, vy: (R() - 0.7) * 200, t: 0.25, c: e.type === "hit" ? "#ffffff" : T.tile.accent }));
+      if (e.type === "hit" || e.type === "spark" || e.type === "reflect" || e.type === "cut") add(e.type === "hit" ? 7 : 4, () => ({ k: "spark", x, y, vx: (R() - 0.5) * 220, vy: (R() - 0.7) * 200, t: 0.25, c: e.type === "hit" ? "#ffffff" : T.tile.accent }));
       else if (e.type === "kill") { add(14, () => ({ k: "spark", x, y, vx: (R() - 0.5) * 300, vy: (R() - 0.8) * 260, t: 0.45, c: R() < 0.5 ? "#fff1c0" : T.tile.accent })); add(6, () => ({ k: "smoke", x: x + (R() - 0.5) * 12, y, vx: (R() - 0.5) * 30, vy: -20 - R() * 30, t: 0.7, r: 4 + R() * 4 })); }
       else if (e.type === "land" && e.hard || e.type === "jump" || e.type === "walljump" || e.type === "roll") add(4, (i) => ({ k: "dust", x: x + (i - 1.5) * 4, y: y - 1, vx: (i - 1.5) * 30, vy: -10 - R() * 20, t: 0.35, r: 2 + R() * 2 }));
       else if (e.type === "dash" || e.type === "jump2") add(3, () => ({ k: "dust", x, y: y - 2, vx: (R() - 0.5) * 40, vy: -R() * 20, t: 0.3, r: 2 + R() * 2 }));

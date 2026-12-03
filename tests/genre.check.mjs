@@ -320,7 +320,74 @@ if (GENRE === "run-gun") {
   record("bot: the stage asks for the moves", runs.every((r) => r.freed >= 3 && r.grenades >= 2 && r.kills >= 10), runs.map((r) => `${r.freed} hostages freed (at least 3), ${r.grenades} grenades (at least 2), ${r.kills} kills (at least 10)`).join("; "));
 }
 
-if (!["platformer", "tower-defense", "match3", "catch", "dodge", "action", "run-gun"].includes(GENRE)) record("genre", false, `no genre checks for "${GENRE}" (ghost.json): add a block to tests/genre.check.mjs and a bot`);
+if (GENRE === "metroidvania") {
+  // The castle text: whole rooms, closed all round, one start, relic, key and boss, a locked door, shrines, candles.
+  const s0 = await (async () => { const { context, page } = await open(); const s = await g(page); await context.close(); return s; })();
+  const map = s0.map, n = (ch) => map.join("").split(ch).length - 1, [RW, RH] = s0.roomSize;
+  const closed = map.every((r) => r.length === map[0].length && r[0] === "#" && r.at(-1) === "#") && !/[^#]/.test(map[0]) && !/[^#]/.test(map.at(-1));
+  const whole = map.length % RH === 0 && map[0].length % RW === 0;
+  record("castle: well formed", closed && whole && n("P") === 1 && n("K") === 1 && n("a") === 1 && n("k") === 1 && n("D") >= 1 && n("S") >= 2 && n("c") >= 4,
+    `${map[0].length / RW} x ${map.length / RH} rooms of ${RW} x ${RH} tiles; closed ${closed}; start ${n("P")}, boss ${n("K")}, relic ${n("a")}, key ${n("k")}, door tiles ${n("D")}, shrines ${n("S")}, candles ${n("c")}`);
+
+  // The relic is the way to the key: a held jump stays under 4 tiles, and the key stands at least 4 tiles above the
+  // nearest floor below its ledge, so it needs the second jump.
+  {
+    const { context, page } = await play();
+    const y0 = (await g(page)).player.y, st = await steps(page);
+    await page.keyboard.down("Space");
+    let top = y0;
+    for (let k = 0; k < 400; k++) { const [m, y] = await page.evaluate(() => [window.game.steps, window.game.player.y]); top = Math.min(top, y); if (m >= st + 50) break; }
+    await page.keyboard.up("Space");
+    await context.close();
+    const full = y0 - top, T = s0.tile;
+    const kc = map.findIndex((r) => r.includes("k")), kx = map[kc].indexOf("k");
+    let ledge = kc; while (ledge < map.length && map[ledge][kx] !== "#") ledge++;       // the ledge the key stands on
+    let below = ledge; while (below < map.length && map[below][kx] === "#") below++;    // under the ledge...
+    let floor = below; while (floor < map.length && map[floor][kx] !== "#" && map[floor][kx] !== "=") floor++;
+    // ...the floor or platform beside it a hero would jump from: the nearest standing spot left or right of the ledge.
+    let lift = Infinity;
+    for (let c = 1; c < map[0].length - 1; c++) for (let r = ledge; r < map.length - 1; r++) {
+      const standHere = map[r][c] === " " && map[r - 1][c] === " " && "#=".includes(map[r + 1][c]);
+      if (standHere && Math.abs(c - kx) <= 6 && map[ledge][c] !== "#") lift = Math.min(lift, (r + 1 - ledge) * T);
+    }
+    record("move: the key needs the relic's second jump", full >= 48 && full < 64 && lift >= 64 && lift <= 96,
+      `a held jump: ${full.toFixed(0)} px (3 tiles is 48, 4 is 64); the key's ledge stands ${lift} px above the nearest floor beside it`);
+  }
+
+  // Rooms flip: walk right from the start into the next room; the map marks it.
+  {
+    const { context, page } = await play();
+    const r0 = (await g(page)).room;
+    await page.keyboard.down("ArrowRight");
+    await page.waitForFunction((r) => window.game.room !== r || window.game.screen !== "playing", r0, { timeout: 30000 }).catch(() => {});
+    await page.keyboard.up("ArrowRight");
+    const s = await g(page), lit = await page.locator(`#map i[data-room="${s.room}"]`).getAttribute("class").catch(() => null);
+    await context.close();
+    record("rooms: walk into the next room, and the map marks it", r0 !== s.room && s.visited.includes(s.room) && s.visited.length === 2 && lit === "here",
+      `${r0} -> ${s.room}; visited ${s.visited.join(" ")}; map cell class "${lit}"`);
+  }
+
+  // A candle whipped gives a heart, and the door is locked until the key.
+  {
+    const { context, page } = await play();
+    const h0 = (await g(page)).hearts, door0 = (await g(page)).door;
+    await page.keyboard.down("ArrowRight");
+    for (let k = 0; k < 60 && (await g(page)).hearts === h0; k++) { await page.keyboard.press("KeyJ"); await wait(page, 120); }
+    await page.keyboard.up("ArrowRight");
+    const s = await g(page);
+    await context.close();
+    record("candles give hearts; the door starts locked", s.hearts === h0 + 1 && door0 === "locked", `hearts ${h0} -> ${s.hearts}; door ${door0}`);
+  }
+
+  // The bot explores: relic, key, door, the Gargoyle. It must win and use what the castle asks for.
+  const runs = await playtest(1, 300, "", (e) => ({ won: e.won, score: e.score, lives: e.lives, gameSeconds: +(480 - e.timeLeft).toFixed(1),
+    rooms: e.visited.length, relic: e.relic, key: e.keyFound, doubleJumps: e.moves.jump2 ?? 0, unlocked: e.moves.unlock ?? 0, kills: e.stats.kills, damage: e.stats.damage, hurt: e.hurtLog.join("; ") }));
+  record("bot: frees the keep", runs.every((r) => r.won && !r.errors), runs.map((r) => `run ${r.run}: ${r.won ? "won" : "LOST"} in ${r.gameSeconds} s game time, ${r.lives} lives left, ${r.damage} damage${r.botError ? `, bot error ${r.botError}` : ""}`).join("; "));
+  record("bot: the castle asks for the relic and the key", runs.every((r) => r.relic && r.key && r.doubleJumps >= 1 && r.unlocked === 1 && r.rooms >= 6),
+    runs.map((r) => `relic ${r.relic}, key ${r.key}, ${r.doubleJumps} double jumps (at least 1), door opened ${r.unlocked}, ${r.rooms} of 7 rooms (at least 6)`).join("; "));
+}
+
+if (!["platformer", "tower-defense", "match3", "catch", "dodge", "action", "run-gun", "metroidvania"].includes(GENRE)) record("genre", false, `no genre checks for "${GENRE}" (ghost.json): add a block to tests/genre.check.mjs and a bot`);
 
 await close();
 await writeFile(path.join(OUT, "genre.json"), JSON.stringify({ checks, balance }, null, 2));

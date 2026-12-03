@@ -2,7 +2,7 @@
 
 ## Rules
 - Start a 2D browser game with one command, from the starter closest to the genre (`platformer`, `tower-defense`,
-  `match3`, or `phaser` / `littlejs` for anything else; see README):
+  `match3`, `action`, `run-gun`, `metroidvania`, or `phaser` / `littlejs` for anything else; see README):
   `node tools/new-game.mjs --from platformer --name cave-run --title "Cave Run" [--repo ../cave-run]`.
   It copies the folder, gives the game its own title, manifest and save slots, copies the bot, adds it to CI, and
   writes `<name>/PRODUCT.md` to fill in first. Never copy a folder by hand: two games on one site would share saves.
@@ -43,6 +43,12 @@
   `src/main.js` (the game), `src/sound.js` (effects, mute; identical in both), `src/zzfx.js` (ZzFX 1.4.0, MIT)
 - `platformer/`, `tower-defense/`, `match3/`: the same files plus `src/input.js` (keys for the rules) and
   `src/level.js` / `src/map.js` (level and waves as text)
+- `action/`, `run-gun/`, `metroidvania/` (the action pack, ghost.json `"pack": "action"`): the same files plus
+  `src/action.js` (the engine-free core: moves, enemies, bosses, shots, tiles, rooms), `src/art.js` (the Pixel and
+  Painted looks, drawn in code), `src/host.js` (Phaser glue); these, `src/input.js`, `src/offline.js` and `sw.js` are
+  the same in every action folder (`tests/shared.check.mjs`). A game's level, moves, enemies and rules are its own
+  `src/main.js`. Change a shared file in every copy, then run every action folder's checks.
+- `tests/shared.check.mjs`: the shared files are byte for byte the same where they should be
 - `tests/contract.check.mjs`: 31 browser checks for one folder, phone and computer
 - `tests/genre.check.mjs`: genre rules and a bot playtest with a balance table; `tests/bots/`: one bot per folder;
   `tests/lib.mjs`: server, browser, bot runner; `tests/publish.check.mjs`: installs, offline, the zip
@@ -52,4 +58,4 @@
 - `tools/new-game.mjs`: a new game (folder or repository) from a starter, passing every check as made
 - `tools/icons.mjs`: a folder's `icons/icon.svg` to 192 / 512 px PNGs; `tools/package.mjs`: the self-contained zip
 - `.github/workflows/checks.yml`: runs both kinds of checks for every folder on every push
-- `index.html`: links to both games
+- `index.html`: links to every game
