@@ -43,7 +43,7 @@ if (REPO) {
     "tools/icons.mjs", "tools/package.mjs", "tools/new-game.mjs", ".github/workflows/checks.yml", ".github/workflows/ghost-screenshots.yml", ".github/workflows/workflow-security.yml", ".github/dependabot.yml", "AGENTS.md", "CLAUDE.md", "LICENSE"]) await copyIfMissing(rel);
   await writeFile(path.join(target, ".gitignore"), "node_modules/\ntest-results/\ndist/\n");
   await writeFile(path.join(target, "README.md"), `# ${TITLE}\n\nA browser game in \`${NAME}/\`, started from ghost-game-template-2d \`${FROM}\`. ` +
-    "Read AGENTS.md. Checks:\n\n```sh\n" + `npm install --no-save --no-package-lock playwright@1.58.2 axe-core@4.14.1\n` +
+    "Read AGENTS.md. Checks:\n\n```sh\n" + `npm install --no-save --no-package-lock playwright@1.58.2 axe-core@4.14.1 phaser@4.2.1 littlejsengine@1.31.2\n` +
     `node tests/contract.check.mjs ${NAME}\nnode tests/genre.check.mjs ${NAME}\nnode tests/publish.check.mjs ${NAME}\nnode tests/quality.check.mjs ${NAME}\n` + "```\n");
   await writeFile(path.join(target, "index.html"), `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=${NAME}/"><title>${esc(TITLE)}</title><a href="${NAME}/">${esc(TITLE)}</a>\n`);
 }

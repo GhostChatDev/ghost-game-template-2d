@@ -75,7 +75,7 @@ its bot and its checks, and adds it to CI; CI proves a freshly made game passes 
 ## Checks
 
 ```sh
-npm install --no-save --no-package-lock playwright@1.58.2 axe-core@4.14.1 && npx playwright install chromium
+npm install --no-save --no-package-lock playwright@1.58.2 axe-core@4.14.1 phaser@4.2.1 littlejsengine@1.31.2 && npx playwright install chromium
 node tests/contract.check.mjs phaser
 node tests/contract.check.mjs littlejs
 node tests/publish.check.mjs phaser      # installs, plays offline, the zip runs with no internet

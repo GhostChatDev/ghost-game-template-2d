@@ -35,8 +35,9 @@
 - After a change run, for the folder, `node tests/contract.check.mjs`, `tests/genre.check.mjs`,
   `tests/publish.check.mjs` and `tests/quality.check.mjs` (accessibility on every screen, keyboard only, reduced
   motion, download size, freezes, memory), and report what they printed. Install once, in one command (a second
-  `npm install --no-save` removes the first one's packages):
-  `npm install --no-save --no-package-lock playwright@1.58.2 axe-core@4.14.1`.
+  `npm install --no-save` removes the first one's packages), with the engines at the versions the pages pin so the
+  checks serve them from `node_modules` and not the CDN (CI does the same and fails if a pin and the install differ):
+  `npm install --no-save --no-package-lock playwright@1.58.2 axe-core@4.14.1 phaser@4.2.1 littlejsengine@1.31.2`.
 
 ## File map
 - `phaser/`, `littlejs/`: `index.html` (import map, HUD, screens), `style.css`, `src/loop.js` (identical in every folder),
