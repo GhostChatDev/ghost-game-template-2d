@@ -9,8 +9,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   browser:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    runs-on: ${{ (github.event.repository.private && vars.GHOST_MAC_CHECKS == 'on') && fromJSON('["self-hosted","macOS"]') || 'ubuntu-24.04' }}
+    # On the owner's Mac a job waits for its turn inside the job, so the limit there is long.
+    timeout-minutes: ${{ (github.event.repository.private && vars.GHOST_MAC_CHECKS == 'on') && 720 || 20 }}
     strategy:
       fail-fast: false
       matrix:
@@ -74,8 +75,9 @@ jobs:
 
   # The starters' shared files (loop, sound, the action core) must be the same in every folder that has them.
   shared:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    runs-on: ${{ (github.event.repository.private && vars.GHOST_MAC_CHECKS == 'on') && fromJSON('["self-hosted","macOS"]') || 'ubuntu-24.04' }}
+    # On the owner's Mac a job waits for its turn inside the job, so the limit there is long.
+    timeout-minutes: ${{ (github.event.repository.private && vars.GHOST_MAC_CHECKS == 'on') && 720 || 5 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -96,8 +98,9 @@ jobs:
 
   # A new game made with tools/new-game.mjs, in a repository of its own, must pass every check as it is made.
   new-game:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    runs-on: ${{ (github.event.repository.private && vars.GHOST_MAC_CHECKS == 'on') && fromJSON('["self-hosted","macOS"]') || 'ubuntu-24.04' }}
+    # On the owner's Mac a job waits for its turn inside the job, so the limit there is long.
+    timeout-minutes: ${{ (github.event.repository.private && vars.GHOST_MAC_CHECKS == 'on') && 720 || 20 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
