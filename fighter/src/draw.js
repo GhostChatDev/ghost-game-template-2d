@@ -8,6 +8,7 @@ import { VIEW, FLOOR } from "./fight.js";
 import { createFx } from "./fx.js";
 import { drawFx } from "./fx-draw.js";
 import { facetDisc, facetLine, lowSky, lowLayer, lowBlock, tri, tone } from "./art-lowpoly.js";
+import { BODIES, drawBody, drawArm } from "./art-figure.js";
 
 export const LOOKS = { shadow: "Shadow", pixel: "Pixel", painted: "Painted", lowpoly: "Low poly" };
 const REDUCED = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -189,6 +190,16 @@ export function createDraw(look, theme) {
     // Ground shadow.
     if (!shadow) { ctx.globalAlpha = 0.3; ctx.fillStyle = "#000"; ctx.fillRect(px(f.x - 12), FLOOR, 24, 2); ctx.globalAlpha = 1; }
     const w = smooth ? 4.6 : 4, wt = smooth ? 6 : 5;
+    // Low poly: solid bodies (src/art-figure.js) instead of stroked limbs, then the same blade and trail.
+    if (look === "lowpoly") {
+      const s = BODIES[f.id === "you" ? "you" : spec.gear] ?? BODIES.hood;
+      drawBody(ctx, J, s, f.face);
+      if (s.gear === "band") tail(f, J, { sash: s.sash }, s.sash);
+      drawArm(ctx, J.chest, J.eF, J.hF, s);
+      blade(f, J, spec);
+      ctx.restore();
+      return sweep(f, J, roll);
+    }
     // Outline pass (pixel and painted), then the limbs far to near, the blade in the front hand.
     const pass = (o, c1, c2) => {
       limb(J.hip, J.kB, w + o, c2); limb(J.kB, J.fB, w + o - 0.5, c2);
@@ -210,7 +221,10 @@ export function createDraw(look, theme) {
     blade(f, J, spec);
     if (painted) { ctx.globalAlpha = 0.35; limb([J.chest[0] + f.face, J.chest[1]], [J.hip[0] + f.face, J.hip[1]], 1.2, T.rim); ctx.globalAlpha = 1; }
     ctx.restore();
-    // Trail: the blade's sweep, while it can hit and just after.
+    sweep(f, J, roll);
+  }
+  // Trail: the blade's sweep, while it can hit and just after.
+  function sweep(f, J, roll) {
     const tr = trails.get(f) ?? []; trails.set(f, tr);
     const m = f.move, swinging = f.state === "attack" && m && f.moveT >= m.startup * 0.7 && f.moveT <= m.startup + m.active + 0.05;
     if (swinging && !roll) tr.push({ a: J.guard, b: J.tip, t: 0.14 });

@@ -34,7 +34,7 @@ const THEME = {
   painted: { sky: ["#3a1f5a", "#8a3a6a", "#e06a4a", "#ffc070"], sun: "#fff0c8", sunGlow: "rgba(255,200,120,0.6)", cloud: "#9a4a6a", ridges: ["#5a3060", "#33203e", "#1a1020"],
     mist: "#ffc890", deck: "#4a3a40", deckTop: "#b08a78", deckLine: "#2a1e24", rail: "#2a1e26", ink: "#0a0610", you: "#9ae8ff", rival: "#ff7050", line: "#120a14", rim: "#ffd8a8", dust: "#9a7a6a" },
   lowpoly: { sky: ["#33285c", "#8a4a72", "#d0705a", "#f0a868"], sun: "#ffe2a8", sunGlow: "rgba(0,0,0,0)", cloud: "#8a4a72", ridges: ["#6a4470", "#402a52", "#241830"],
-    mist: "#ffb070", deck: "#54444e", deckTop: "#a88678", deckLine: "#2a1e24", rail: "#241a26", ink: "#0a0610", you: "#9ae8ff", rival: "#ff7050", line: "#140c1a", rim: "#ffd8a8", dust: "#9a7a6a" },
+    mist: "#ffb070", deck: "#54444e", deckTop: "#a88678", deckLine: "#2a1e24", rail: "#6e5068", ink: "#0a0610", you: "#9ae8ff", rival: "#ff7050", line: "#140c1a", rim: "#ffd8a8", dust: "#9a7a6a" },
 };
 // How each fighter looks in Pixel and Painted (Shadow draws every one in ink): body, headgear, the cloth tail, the blade.
 const SPECS = {
