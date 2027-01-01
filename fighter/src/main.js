@@ -33,6 +33,8 @@ const THEME = {
     mist: "#ffb070", deck: "#4a3a3a", deckTop: "#9a7a6a", deckLine: "#2a1e1e", rail: "#2a1e22", ink: "#0a0610", you: "#bff8ff", rival: "#ff7a5a", line: "#0a0610", rim: "#ffd0a0", dust: "#8a6a5a" },
   painted: { sky: ["#3a1f5a", "#8a3a6a", "#e06a4a", "#ffc070"], sun: "#fff0c8", sunGlow: "rgba(255,200,120,0.6)", cloud: "#9a4a6a", ridges: ["#5a3060", "#33203e", "#1a1020"],
     mist: "#ffc890", deck: "#4a3a40", deckTop: "#b08a78", deckLine: "#2a1e24", rail: "#2a1e26", ink: "#0a0610", you: "#9ae8ff", rival: "#ff7050", line: "#120a14", rim: "#ffd8a8", dust: "#9a7a6a" },
+  lowpoly: { sky: ["#33285c", "#8a4a72", "#d0705a", "#f0a868"], sun: "#ffe2a8", sunGlow: "rgba(0,0,0,0)", cloud: "#8a4a72", ridges: ["#6a4470", "#402a52", "#241830"],
+    mist: "#ffb070", deck: "#54444e", deckTop: "#a88678", deckLine: "#2a1e24", rail: "#6e5068", ink: "#0a0610", you: "#9ae8ff", rival: "#ff7050", line: "#140c1a", rim: "#ffd8a8", dust: "#9a7a6a" },
 };
 // How each fighter looks in Pixel and Painted (Shadow draws every one in ink): body, headgear, the cloth tail, the blade.
 const SPECS = {
@@ -76,7 +78,7 @@ const loop = createLoop({
   saveKey: `${SLUG}-save-v1`,
   onScreen: (s) => { sound.scene(s); document.body.classList.toggle("playing", s === "playing"); },
   onStart() {
-    input.reset();
+    input.reset(); art.clear();   // the last run's particles do not show in the next
     score = 0; lives = LIVES; timeLeft = ROUND_S; won = false; tries = 0; beaten = []; log = []; answers = {};
     startDuel(0);
     sound.play("start");
@@ -198,7 +200,7 @@ Object.defineProperty(window, "game", { value: Object.freeze({
   get beaten() { return beaten.map((b) => ({ ...b })); }, get tries() { return tries; }, get log() { return log.slice(); },
   get answers() { const out = { ...answers }; for (const [k, v] of Object.entries(aiMem.stats?.answers ?? {})) out[k] = (out[k] ?? 0) + v; return out; },
   get rules() { return JSON.parse(JSON.stringify(MOVES)); }, get view() { return { ...VIEW }; },
-  get frames() { return host.frames; }, get steps() { return host.steps; }, get ready() { return host.ready; }, get particles() { return art.particles; },
+  get frames() { return host.frames; }, get steps() { return host.steps; }, get ready() { return host.ready; }, get particles() { return art.particles; }, get fx() { return art.fx; },
   get muted() { return sound.muted; }, get musicOff() { return sound.musicOff; }, get music() { return sound.musicInfo(); },
   get output() { return sound.output(); }, get sounds() { return sound.played; }, get soundLevels() { return sound.levels(); },
 }) });

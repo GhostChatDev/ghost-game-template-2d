@@ -1,11 +1,16 @@
-// The pictures of Dusk Duel, drawn in code from the duel's state (no image files), in three looks from the same rules:
+// The pictures of Dusk Duel, drawn in code from the duel's state (no image files), in four looks from the same rules:
+//   lowpoly  every shape cut into flat triangles in three tones (src/art-lowpoly.js, 2x)
 //   shadow   ink-black silhouettes against a dusk sky, only the blades' trails and the sparks in colour (2x, smooth)
 //   pixel    a 480 x 272 canvas shown with hard pixels: limbs stamped square by square, a banded, dithered sky (1x)
 //   painted  soft strokes with rim light, gradients and mist (2x)
 // Drawing never changes the rules: it reads the duel and keeps its own particles and blade trails.
 import { VIEW, FLOOR } from "./fight.js";
+import { createFx } from "./fx.js";
+import { drawFx } from "./fx-draw.js";
+import { facetDisc, facetLine, lowSky, lowLayer, lowBlock, tri, tone } from "./art-lowpoly.js";
+import { BODIES, drawBody, drawArm } from "./art-figure.js";
 
-export const LOOKS = { shadow: "Shadow", pixel: "Pixel", painted: "Painted" };
+export const LOOKS = { shadow: "Shadow", pixel: "Pixel", painted: "Painted", lowpoly: "Low poly" };
 const REDUCED = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const rand = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 const LIMB = { thigh: 13, shin: 13, torso: 17, upper: 10, lower: 10, blade: 24, head: 5.4 };
@@ -57,6 +62,9 @@ function joints(f, P) {
   return { hip, chest, neck, head, kF, fF, kB, fB, eF, hF, eB, hB, tip, guard };
 }
 
+const num = (c) => parseInt(c.slice(1), 16);
+let kit = null;   // one particle kit a visit, so a change of look keeps the level the phone was given
+
 export function createDraw(look, theme) {
   const smooth = look !== "pixel", S = smooth ? 2 : 1, shadow = look === "shadow", painted = look === "painted";
   const canvas = document.createElement("canvas");
@@ -64,28 +72,33 @@ export function createDraw(look, theme) {
   const ctx = canvas.getContext("2d");
   const T = theme[look];
   const bg = background();
-  const parts = [], trails = new Map(), cloth = new Map();
+  const trails = new Map(), cloth = new Map();
   let frame = 0, flash = 0;
+  const fx = (kit ??= createFx({ w: VIEW.w, h: VIEW.h, reduced: REDUCED }));
+  // The slash marks and parry stars are this game's own shapes: eight, made once and used again.
+  const marks = Array.from({ length: 8 }, () => ({ star: false, x: 0, y: 0, a: 0, t: 0 }));
+  let nextMark = 0;
+  const mark = (star, x, y, t) => Object.assign(marks[nextMark++ % marks.length], { star, x, y, a: Math.random() * Math.PI, t });
 
   // ---- particles from the duel's events ----
   const R = Math.random;
-  const add = (n, f) => { for (let i = 0; i < n && parts.length < 300; i++) parts.push(f(i)); };
   function react(events) {
     for (const e of events) {
-      const x = e.x, y = e.y, col = e.who === "you" ? T.rival : T.you;     // the sparks of a blow take the striker's colour
-      if (e.type === "hit") { add(e.move === "heavy" || e.move === "rising" ? 16 : 9, () => ({ k: "spark", x, y, vx: (R() - 0.5) * 320, vy: (R() - 0.7) * 260, t: 0.35, c: R() < 0.5 ? "#ffffff" : col })); parts.push({ k: "slashmark", x, y, a: R() * Math.PI, t: 0.18, c: col }); if (e.counter) parts.push({ k: "ring", x, y, r: 4, t: 0.3, c: "#ffd060" }); }
-      else if (e.type === "block") { add(6, () => ({ k: "spark", x: e.at, y, vx: (R() - 0.5) * 240, vy: (R() - 0.6) * 200, t: 0.2, c: "#cfe8ff" })); parts.push({ k: "ring", x: e.at, y, r: 3, t: 0.15, c: "#cfe8ff" }); }
-      else if (e.type === "parry") { add(14, () => ({ k: "spark", x: e.at, y, vx: (R() - 0.5) * 380, vy: (R() - 0.5) * 380, t: 0.3, c: "#ffe9a0" })); parts.push({ k: "star", x: e.at, y, t: 0.25 }); parts.push({ k: "ring", x: e.at, y, r: 6, t: 0.35, c: "#ffffff" }); }
-      else if (e.type === "guardbreak") { add(12, () => ({ k: "spark", x, y, vx: (R() - 0.5) * 300, vy: (R() - 0.8) * 260, t: 0.4, c: "#ffb060" })); parts.push({ k: "ring", x, y, r: 6, t: 0.3, c: "#ff8040" }); }
-      else if (e.type === "ko") { add(30, () => ({ k: "spark", x, y, vx: (R() - 0.5) * 520, vy: (R() - 0.7) * 420, t: 0.8, c: R() < 0.5 ? "#ffffff" : col })); flash = 0.12; }
-      else if (e.type === "land" || e.type === "dodge" || e.type === "jump") add(e.type === "land" && e.hard ? 8 : 4, (i) => ({ k: "dust", x: x + (i - 2) * 4, y: FLOOR - 1, vx: (i - 2) * 30, vy: -10 - R() * 20, t: 0.4, r: 2 + R() * 2 }));
-      else if (e.type === "evade") parts.push({ k: "ring", x, y, r: 10, t: 0.2, c: "#a0c8ff" });
+      const x = e.x, y = e.y, col = num(e.who === "you" ? T.rival : T.you);     // the sparks of a blow take the striker's colour
+      if (e.type === "hit") { fx.emit("hit", x, y, 0xffffff); fx.emit("hit", x, y, col); if (e.move === "heavy" || e.move === "rising") fx.emit("pick", x, y, col, 6); mark(false, x, y, 0.18); if (e.counter) fx.emit("ring", x, y, 0xffd060); }
+      else if (e.type === "block") fx.emit("clash", e.at, y, 0xcfe8ff);
+      else if (e.type === "parry") { fx.emit("clash", e.at, y, 0xffe9a0); fx.emit("hit", e.at, y, 0xffe9a0); fx.emit("ring", e.at, y, 0xffffff); mark(true, e.at, y, 0.25); }
+      else if (e.type === "guardbreak") { fx.emit("boom", x, y, 0xff8040, 22); }
+      else if (e.type === "ko") { fx.emit("kill", x, y, col); fx.emit("boom", x, y, 0xffffff, 30); flash = 0.12; }
+      else if (e.type === "land" || e.type === "dodge" || e.type === "jump") { fx.emit("land", x, FLOOR - 1, num(T.dust)); if (e.hard) fx.emit("land", x, FLOOR - 1, num(T.dust)); }
+      else if (e.type === "evade") fx.emit("ring", x, y, 0xa0c8ff);
     }
   }
 
   // ---- helpers ----
   const px = (v) => (smooth ? v : Math.round(v));
   function limb(a, b, w, color) {
+    if (look === "lowpoly" && color[0] === "#") return facetLine(ctx, a[0], a[1], b[0], b[1], w, color);
     if (smooth) { ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); return; }
     // Pixel look: stamp a square brush along the segment.
     ctx.fillStyle = color;
@@ -94,7 +107,8 @@ export function createDraw(look, theme) {
   }
   function disc(x, y, r, color, alpha = 1) {
     ctx.globalAlpha = alpha; ctx.fillStyle = color;
-    if (smooth) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+    if (look === "lowpoly" && color[0] === "#") facetDisc(ctx, x, y, r, color);
+    else if (smooth) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
     else { const R2 = r * r; for (let dy = -Math.ceil(r); dy <= Math.ceil(r); dy++) { const w = Math.floor(Math.sqrt(Math.max(0, R2 - dy * dy))); ctx.fillRect(Math.round(x) - w, Math.round(y) + dy, w * 2 + 1, 1); } }
     ctx.globalAlpha = 1;
   }
@@ -105,6 +119,7 @@ export function createDraw(look, theme) {
     const g = c.getContext("2d"), rnd = rand(7);
     g.scale(S, S);
     const B = theme[look];
+    if (look === "lowpoly") { lowStage(g, B, rnd); return c; }
     // Sky: a smooth gradient, or bands with a checker dither between them.
     if (look === "pixel") {
       const bands = B.sky, bh = Math.ceil(FLOOR / bands.length);
@@ -143,6 +158,24 @@ export function createDraw(look, theme) {
     return c;
   }
 
+  // The same bridge in flat triangles: faceted sky and sun, two ridges, the tower, pines, a deck of stone blocks.
+  function lowStage(g, B, rnd) {
+    const W = VIEW.w, H = VIEW.h;
+    lowSky(g, W, H, [B.sky[0], B.sky[1], B.sky.at(-1)], { x: 0.64, y: (FLOOR - 70) / H, r: 55, color: B.sun }, 1);
+    B.ridges.slice(0, 2).forEach((color, i) => lowLayer(g, { kind: i ? "hills" : "mountains", color, base: (FLOOR - 44 + i * 26) / H, height: (74 - i * 30) / H }, i + 3, W, H));
+    const tower = B.ridges[1];
+    g.fillStyle = tower; g.fillRect(84, FLOOR - 118, 12, 70);
+    tri(g, 78, FLOOR - 118, 90, FLOOR - 136, 90, FLOOR - 118, tone(tower, 1)); tri(g, 90, FLOOR - 136, 102, FLOOR - 118, 90, FLOOR - 118, tone(tower, -1));
+    for (let i = 0; i < 14; i++) {
+      const x = rnd() * W, h = 16 + rnd() * 18, y = FLOOR - 22 - rnd() * 10, color = B.ridges.at(-1);
+      tri(g, x - h * 0.3, y, x, y - h, x, y, tone(color, 1)); tri(g, x, y - h, x + h * 0.3, y, x, y, color);
+    }
+    for (let x = 0; x < W; x += H - FLOOR) { g.save(); g.translate(x, FLOOR); lowBlock(g, rnd, H - FLOOR, B.deck); g.restore(); }
+    g.fillStyle = tone(B.deckTop, 1); g.fillRect(0, FLOOR, W, 2);
+    g.fillStyle = B.rail; g.fillRect(0, FLOOR - 22, W, 3);
+    for (let x = 6; x < W; x += 52) { g.fillRect(x, FLOOR - 26, 6, 26); g.fillRect(x - 1, FLOOR - 28, 8, 3); }
+  }
+
   // ---- one fighter ----
   function fighter(f, time, spec) {
     const P = pose(f, time), J = joints(f, P);
@@ -157,6 +190,16 @@ export function createDraw(look, theme) {
     // Ground shadow.
     if (!shadow) { ctx.globalAlpha = 0.3; ctx.fillStyle = "#000"; ctx.fillRect(px(f.x - 12), FLOOR, 24, 2); ctx.globalAlpha = 1; }
     const w = smooth ? 4.6 : 4, wt = smooth ? 6 : 5;
+    // Low poly: solid bodies (src/art-figure.js) instead of stroked limbs, then the same blade and trail.
+    if (look === "lowpoly") {
+      const s = BODIES[f.id === "you" ? "you" : spec.gear] ?? BODIES.hood;
+      drawBody(ctx, J, s, f.face);
+      if (s.gear === "band") tail(f, J, { sash: s.sash }, s.sash);
+      drawArm(ctx, J.chest, J.eF, J.hF, s);
+      blade(f, J, spec);
+      ctx.restore();
+      return sweep(f, J, roll);
+    }
     // Outline pass (pixel and painted), then the limbs far to near, the blade in the front hand.
     const pass = (o, c1, c2) => {
       limb(J.hip, J.kB, w + o, c2); limb(J.kB, J.fB, w + o - 0.5, c2);
@@ -178,7 +221,10 @@ export function createDraw(look, theme) {
     blade(f, J, spec);
     if (painted) { ctx.globalAlpha = 0.35; limb([J.chest[0] + f.face, J.chest[1]], [J.hip[0] + f.face, J.hip[1]], 1.2, T.rim); ctx.globalAlpha = 1; }
     ctx.restore();
-    // Trail: the blade's sweep, while it can hit and just after.
+    sweep(f, J, roll);
+  }
+  // Trail: the blade's sweep, while it can hit and just after.
+  function sweep(f, J, roll) {
     const tr = trails.get(f) ?? []; trails.set(f, tr);
     const m = f.move, swinging = f.state === "attack" && m && f.moveT >= m.startup * 0.7 && f.moveT <= m.startup + m.active + 0.05;
     if (swinging && !roll) tr.push({ a: J.guard, b: J.tip, t: 0.14 });
@@ -238,17 +284,16 @@ export function createDraw(look, theme) {
     for (const f of [duel.b, duel.a]) if (f.state === "dodge" && !REDUCED) { ctx.globalAlpha = 0.25; fighter({ ...f, x: f.x - f.vx * 0.06 }, time, specs[f.id]); ctx.globalAlpha = 1; }
     fighter(duel.b, time, specs.rival);
     fighter(duel.a, time, specs.you);
-    // Particles.
-    for (const p of parts) {
+    // Particles: the shared kit; then this game's slash marks and parry stars.
+    fx.update(dt);
+    drawFx(ctx, fx, smooth);
+    for (const p of marks) {
+      if (p.t <= 0) continue;
       p.t -= dt;
-      if (p.k === "spark") { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 600 * dt; ctx.globalAlpha = Math.min(1, p.t * 4); limb([p.x, p.y], [p.x - p.vx * 0.02, p.y - p.vy * 0.02], smooth ? 1.4 : 1, p.c); }
-      else if (p.k === "dust") { p.x += p.vx * dt; p.y += p.vy * dt; disc(p.x, p.y, p.r, shadow ? "#2a1a24" : T.dust, Math.min(0.6, p.t * 2)); }
-      else if (p.k === "ring") { p.r += dt * 120; ctx.globalAlpha = Math.max(0, p.t * 3); ctx.strokeStyle = p.c; ctx.lineWidth = smooth ? 1.5 : 1; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.stroke(); }
-      else if (p.k === "star") { ctx.globalAlpha = Math.max(0, p.t * 4); const r = 14 * (1 - p.t * 2); ctx.fillStyle = "#ffffff"; ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * 0.3 : r; ctx.lineTo(p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr); } ctx.fill(); }
-      else if (p.k === "slashmark") { ctx.globalAlpha = Math.max(0, p.t * 5); limb([p.x - Math.cos(p.a) * 12, p.y - Math.sin(p.a) * 12], [p.x + Math.cos(p.a) * 12, p.y + Math.sin(p.a) * 12], smooth ? 2 : 1, "#ffffff"); }
+      if (p.star) { ctx.globalAlpha = Math.max(0, p.t * 4); const r = 14 * (1 - p.t * 2); ctx.fillStyle = "#ffffff"; ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * 0.3 : r; ctx.lineTo(p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr); } ctx.fill(); }
+      else { ctx.globalAlpha = Math.max(0, p.t * 5); limb([p.x - Math.cos(p.a) * 12, p.y - Math.sin(p.a) * 12], [p.x + Math.cos(p.a) * 12, p.y + Math.sin(p.a) * 12], smooth ? 2 : 1, "#ffffff"); }
       ctx.globalAlpha = 1;
     }
-    for (let i = parts.length - 1; i >= 0; i--) if (parts[i].t <= 0) parts.splice(i, 1);
     // Slow motion: the edges darken and the frame closes to a letterbox.
     ctx.setTransform(S, 0, 0, S, 0, 0);
     if (duel.slowmo > 0) {
@@ -258,5 +303,6 @@ export function createDraw(look, theme) {
     }
     if (flash > 0) { ctx.globalAlpha = REDUCED ? 0 : flash * 5; ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, VIEW.w, VIEW.h); ctx.globalAlpha = 1; flash -= dt; }
   }
-  return { look, canvas, react, draw, get particles() { return parts.length; } };
+  return { look, canvas, react, draw, get particles() { return fx.count; }, get fx() { return fx.state; },
+    clear() { fx.clear(); for (const m of marks) m.t = 0; trails.clear(); cloth.clear(); flash = 0; } };
 }

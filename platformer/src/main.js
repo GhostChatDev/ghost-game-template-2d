@@ -5,6 +5,8 @@ import { createLoop, ROUND } from "./loop.js";
 import { createSound } from "./sound.js";
 import { createInput } from "./input.js";
 import { TILE, LEVEL } from "./level.js";
+import { createFx } from "./fx.js";
+import { createFxLayer } from "./fx-phaser.js";
 
 // ---- tuning (pixels and seconds) ----
 const VIEW = { w: 960, h: 544 };
@@ -40,6 +42,7 @@ const sound = createSound({ saveKey: "sky-hop-sound-v1", music: SONG, effects: {
   over: [, , 400, .04, .3, .5, 1, .5, -3, , , , , , , , .1],
 } });
 const input = createInput();
+const fx = createFx({ w: VIEW.w, h: VIEW.h, reduced: REDUCED_MOTION });   // particles: drawing only, never the rules
 const touch = { dir: 0, jump: false };   // filled from the pointers each frame
 
 let stats = { jumps: 0, stomps: 0, hurts: 0, peak: 0 };
@@ -55,6 +58,7 @@ const loop = createLoop({
     enemies = ENEMIES.map((t) => ({ ...footOf(t), vx: -ENEMY_SPEED, alive: true }));
     stats = { jumps: 0, stomps: 0, hurts: 0, peak: 0, hurtAt: [] };
     checkpoint = START; score = 0; lives = LIVES; timeLeft = ROUND_S; safe = 0; coyote = 0; buffer = 0; jumpHeld = false; won = false;
+    fx.clear();
     sound.play("start");
   },
 });
@@ -84,6 +88,7 @@ const overlaps = (a, aw, ah, b, bw, bh) => Math.abs(a.x - b.x) < (aw + bw) / 2 &
 
 function hurt(why) {
   sound.play("hurt");
+  fx.emit("boom", p.x, Math.min(p.y - PLAYER.h / 2, WORLD.h - 8), 0xff6b5a);
   stats.hurts++;
   (stats.hurtAt ??= []).push(`${why} at tile ${Math.floor(p.x / TILE)},${Math.floor((p.y - 1) / TILE)}`);
   if (--lives <= 0) { sound.play("over"); return loop.end(score, "Game over", `You scored ${score}.`); }
@@ -104,24 +109,26 @@ function step(dt) {
   // Jump: coyote time after leaving a ledge, a short hop when the key is let go early.
   coyote = p.onGround ? COYOTE : Math.max(0, coyote - dt);
   buffer = Math.max(0, buffer - dt);
-  if (buffer > 0 && coyote > 0) { p.vy = -JUMP; buffer = 0; coyote = 0; stats.jumps++; stats.takeoff = p.y; sound.play("jump"); }
+  if (buffer > 0 && coyote > 0) { p.vy = -JUMP; buffer = 0; coyote = 0; stats.jumps++; stats.takeoff = p.y; sound.play("jump"); fx.emit("land", p.x, p.y, 0xd8cbb8); }
   if (!jumpHeld && p.vy < -JUMP / 2.5) p.vy = -JUMP / 2.5;
   p.vy = Math.min(MAX_FALL, p.vy + GRAVITY * dt);
   const hit = moveBox(p, PLAYER.w, PLAYER.h, p.vx * dt, p.vy * dt);
   if (hit.x) p.vx = 0;
   if (hit.y) p.vy = 0;
   if (stats.takeoff !== undefined) stats.peak = Math.max(stats.peak, stats.takeoff - p.y); // highest jump so far (px)
+  const wasAir = !p.onGround;
   p.onGround = hit.y > 0 || (p.vy >= 0 && solidUnder(p, PLAYER.w));
+  if (wasAir && p.onGround) fx.emit("land", p.x, p.y, 0xd8cbb8);
   safe = Math.max(0, safe - dt);
   // Hazards: falling out of the world, spikes.
   if (p.y - PLAYER.h > WORLD.h) return hurt("fell");
   const pc = Math.floor(p.x / TILE), pr = Math.floor((p.y - 1) / TILE);
   if (!safe && [pc - 1, pc, pc + 1].some((c) => spikeAt(c, pr) && Math.abs(c * TILE + TILE / 2 - p.x) < (PLAYER.w + TILE * 0.6) / 2)) return hurt("spikes");
   // Coins, checkpoints, goal.
-  for (const c of coins) if (!c.taken && overlaps(p, PLAYER.w, PLAYER.h, { x: c.x, y: c.y + 10 }, 20, 20)) { c.taken = true; score += 10; sound.play("coin"); }
+  for (const c of coins) if (!c.taken && overlaps(p, PLAYER.w, PLAYER.h, { x: c.x, y: c.y + 10 }, 20, 20)) { c.taken = true; score += 10; sound.play("coin"); fx.emit("pick", c.x, c.y, 0xffd166); }
   for (const t of CHECKPOINTS) if (t !== checkpoint && Math.abs(p.x - footOf(t).x) < TILE && Math.abs(p.y - footOf(t).y) < TILE) checkpoint = t;
   if (Math.abs(p.x - footOf(GOAL).x) < TILE && Math.abs(p.y - footOf(GOAL).y) < TILE * 1.5) {
-    won = true; score += 100 + lives * 50; sound.play("win");
+    won = true; score += 100 + lives * 50; sound.play("win"); fx.emit("confetti", p.x, p.y - PLAYER.h);
     return loop.end(score, "You made it", `Score ${score}.`);
   }
   // Enemies walk and turn at walls and ledges; land on one to stomp it, touch its side and lose a life.
@@ -131,7 +138,7 @@ function step(dt) {
     if (solidAt(ahead, row) || !solidAt(ahead, row + 1)) e.vx = -e.vx;
     e.x += e.vx * dt;
     if (!overlaps(p, PLAYER.w, PLAYER.h, e, 26, 22)) continue;
-    if (p.vy > 0 && p.y - e.y < -8) { e.alive = false; p.vy = -STOMP_BOUNCE; score += 25; stats.stomps++; sound.play("stomp"); }
+    if (p.vy > 0 && p.y - e.y < -8) { e.alive = false; p.vy = -STOMP_BOUNCE; score += 25; stats.stomps++; sound.play("stomp"); fx.emit("kill", e.x, e.y - 11, 0xff8f6b); }
     else if (!safe) return hurt("walker");
   }
   timeLeft = Math.max(0, timeLeft - dt);
@@ -159,6 +166,7 @@ class Play extends Phaser.Scene {
     this.coinShapes = COINS.map((t) => this.add.circle(t.c * TILE + TILE / 2, t.r * TILE + TILE / 2, 9, 0xf2b705));
     this.enemyShapes = ENEMIES.map(() => this.add.rectangle(0, 0, 26, 22, 0xd8574a).setOrigin(0.5, 1));
     this.player = this.add.rectangle(0, 0, PLAYER.w, PLAYER.h, 0x4fb3ff).setOrigin(0.5, 1);
+    this.sparkles = createFxLayer(this, fx);
     this.input.addPointer(1);           // two fingers: one moves, one jumps
     this.acc = 0;
   }
@@ -188,6 +196,9 @@ class Play extends Phaser.Scene {
       this.player.setPosition(s.x, s.y);
       ENEMIES.forEach((t, i) => this.enemyShapes[i].setPosition(footOf(t).x, footOf(t).y));
     }
+    if (loop.screen === "playing") fx.ambient(0x9fb4e8, dt, this.cameras.main.scrollX, 0);
+    fx.update(loop.screen === "paused" ? 0 : dt);
+    this.sparkles.draw();
     hud("score", `Score: ${score ?? 0}`);
     hud("lives", `Lives: ${lives ?? LIVES} · Time: ${Math.ceil(timeLeft ?? ROUND_S)}`);
     hud("best", `Best: ${loop.best}`);
@@ -210,7 +221,7 @@ Object.defineProperty(window, "game", { value: Object.freeze({
   get coins() { return coins ? coins.filter((c) => !c.taken).length : COINS.length; }, get coinsTotal() { return COINS.length; },
   get enemies() { return (enemies ?? []).filter((e) => e.alive).map((e) => ({ x: +e.x.toFixed(1), y: e.y })); },
   get map() { return LEVEL; }, get tile() { return TILE; }, get goal() { return footOf(GOAL); },
-  get frames() { return frames; }, get ready() { return ready; },
+  get frames() { return frames; }, get ready() { return ready; }, get fx() { return fx.state; },
   get muted() { return sound.muted; }, get musicOff() { return sound.musicOff; }, get music() { return sound.musicInfo(); },
   get output() { return sound.output(); }, get sounds() { return sound.played; }, get soundLevels() { return sound.levels(); },
 }) });

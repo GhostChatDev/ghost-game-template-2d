@@ -324,7 +324,7 @@ const loop = createLoop({
   saveKey: `${SLUG}-save-v1`,
   onScreen: (s) => { sound.scene(s); document.body.classList.toggle("playing", s === "playing"); if (s !== "playing") showPick(null); },
   onStart() {
-    input.reset();
+    input.reset(); art.clear();   // the last run's particles do not show in the next
     seed = nextSeed(); floor = 1; carried = null; boons = {}; taken = []; kills = 0; gold = 0;
     score = 0; lives = 1; timeLeft = ROUND_S; won = false; picking = null; hurtLog = []; moves = {};
     buildFloor(); showPick(null);
@@ -472,7 +472,7 @@ Object.defineProperty(window, "game", { value: Object.freeze({
   get tiles() { const lv = world.lv; return Array.from({ length: lv.H }, (_, r) => Array.from({ length: lv.W }, (_, c) => lv.get(c, r)).join("")); },
   get map() { return world.lv.rows; }, get tile() { return TILE; },
   get stats() { return { ...world.stats }; }, get hurtLog() { return hurtLog.slice(-30); }, get moves() { return { ...moves }; },
-  get frames() { return host.frames; }, get steps() { return host.steps; }, get ready() { return host.ready; }, get particles() { return art.particles; },
+  get frames() { return host.frames; }, get steps() { return host.steps; }, get ready() { return host.ready; }, get particles() { return art.particles; }, get fx() { return art.fx; },
   get muted() { return sound.muted; }, get musicOff() { return sound.musicOff; }, get music() { return sound.musicInfo(); },
   get output() { return sound.output(); }, get sounds() { return sound.played; }, get soundLevels() { return sound.levels(); },
 }) });

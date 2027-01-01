@@ -1,11 +1,15 @@
-// The art of the 2D action starters (the same file in all five; CI checks that): one world, two looks.
+// The art of the 2D action starters (the same file in all five; CI checks that): one world, three looks.
+//   lowpoly  a 960 x 544 canvas: every shape cut into flat triangles in three tones (src/art-lowpoly.js)
 //   pixel    a 480 x 272 canvas shown with hard pixels: stamped sprites with a dark outline, flat palette, dithered sky
 //   painted  a 960 x 544 canvas: soft gradients, painted parallax hills and buildings, glowing blades, rim light, haze
 // Everything is drawn by code from a theme (colours and shapes) that each game passes in: no image files.
 // Drawing never changes the rules: it reads the world and keeps its own particles (Math.random is fine here).
 import { TILE, VIEW, SOLID } from "./action.js";
+import { createFx } from "./fx.js";
+import { drawFx } from "./fx-draw.js";
+import { facetDisc, facetLine, lowSky, lowLayer, lowBlock, lowTrim } from "./art-lowpoly.js";
 
-export const LOOKS = { pixel: "Pixel", painted: "Painted" };
+export const LOOKS = { pixel: "Pixel", painted: "Painted", lowpoly: "Low poly" };
 const REDUCED = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const rand = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 const hex = (c) => { const n = parseInt(c.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -36,34 +40,37 @@ const FIGURES = {
   turret: { box: true, colors: { body: "#55606e", trim: "#e0a040" } },
 };
 
+const num = (c) => parseInt(c.slice(1), 16);
+let kit = null;   // one particle kit a visit, so a change of look keeps the level the phone was given
+
 export function createArt(look, theme = {}) {
   const T = { ...THEME, ...theme, tile: { ...THEME.tile, ...theme.tile }, hero: { ...THEME.hero, ...theme.hero }, figures: { ...FIGURES, ...theme.figures } };
-  const painted = look === "painted", S = painted ? 2 : 1;
+  const painted = look === "painted", poly3 = look === "lowpoly", smooth = painted || poly3, S = smooth ? 2 : 1;
   const canvas = document.createElement("canvas");
   canvas.width = VIEW.w * S; canvas.height = VIEW.h * S;
   const ctx = canvas.getContext("2d");
-  ctx.imageSmoothingEnabled = painted;
-  const sky = makeSky(T, S, painted), layers = T.layers.map((l, i) => makeLayer(l, i, T, S, painted));
-  const tiles = makeTiles(T, S, painted);
-  const parts = [], trails = new WeakMap(), ghosts = [];
+  ctx.imageSmoothingEnabled = smooth;
+  const sky = makeSky(T, S, painted, poly3), layers = T.layers.map((l, i) => makeLayer(l, i, T, S, painted, poly3));
+  const tiles = makeTiles(T, S, painted, poly3);
+  const trails = new WeakMap(), ghosts = [];
+  const fx = (kit ??= createFx({ w: VIEW.w, h: VIEW.h, reduced: REDUCED }));
   let flash = 0, frame = 0;
 
   // ---- particles from the world's events ----
-  const add = (n, f) => { for (let i = 0; i < n && parts.length < 260; i++) parts.push(f(i)); };
   const R = Math.random;
   function react(events, world) {
+    const accent = num(T.tile.accent);
     for (const e of events) {
       const x = e.x, y = e.y;
-      if (e.type === "hit" || e.type === "spark" || e.type === "reflect" || e.type === "cut") add(e.type === "hit" ? 7 : 4, () => ({ k: "spark", x, y, vx: (R() - 0.5) * 220, vy: (R() - 0.7) * 200, t: 0.25, c: e.type === "hit" ? "#ffffff" : T.tile.accent }));
-      else if (e.type === "kill") { add(14, () => ({ k: "spark", x, y, vx: (R() - 0.5) * 300, vy: (R() - 0.8) * 260, t: 0.45, c: R() < 0.5 ? "#fff1c0" : T.tile.accent })); add(6, () => ({ k: "smoke", x: x + (R() - 0.5) * 12, y, vx: (R() - 0.5) * 30, vy: -20 - R() * 30, t: 0.7, r: 4 + R() * 4 })); }
-      else if (e.type === "land" && e.hard || e.type === "jump" || e.type === "walljump" || e.type === "roll") add(4, (i) => ({ k: "dust", x: x + (i - 1.5) * 4, y: y - 1, vx: (i - 1.5) * 30, vy: -10 - R() * 20, t: 0.35, r: 2 + R() * 2 }));
-      else if (e.type === "dash" || e.type === "jump2") add(3, () => ({ k: "dust", x, y: y - 2, vx: (R() - 0.5) * 40, vy: -R() * 20, t: 0.3, r: 2 + R() * 2 }));
-      else if (e.type === "shoot" || e.type === "bigshot" || e.type === "enemyshot") parts.push({ k: "flash", x, y, t: 0.06, r: e.type === "bigshot" ? 10 : 5 });
-      else if (e.type === "crumble") add(6, () => ({ k: "chunk", x: x + (R() - 0.5) * 12, y, vx: (R() - 0.5) * 60, vy: -R() * 60, t: 0.9, c: T.tile.body }));
-      else if (e.type === "block" || e.type === "parried") { add(6, () => ({ k: "spark", x, y, vx: (R() - 0.5) * 260, vy: (R() - 0.5) * 260, t: 0.2, c: "#ffffff" })); parts.push({ k: "star", x, y, t: 0.18 }); }
-      else if (e.type === "boom") { parts.push({ k: "blast", x, y, t: 0.3, r: e.r ?? 20 }); add(12, () => ({ k: "spark", x, y, vx: (R() - 0.5) * 340, vy: (R() - 0.9) * 300, t: 0.5, c: R() < 0.5 ? "#ffd070" : "#ff7a3a" })); add(8, () => ({ k: "smoke", x: x + (R() - 0.5) * 16, y: y - R() * 8, vx: (R() - 0.5) * 40, vy: -30 - R() * 40, t: 0.9, r: 5 + R() * 5 })); }
+      if (e.type === "hit" || e.type === "spark" || e.type === "reflect" || e.type === "cut") fx.emit("hit", x, y, e.type === "hit" ? 0xffffff : accent);
+      else if (e.type === "kill") fx.emit("kill", x, y, accent);
+      else if (e.type === "land" && e.hard || e.type === "jump" || e.type === "walljump" || e.type === "roll" || e.type === "dash" || e.type === "jump2") fx.emit("land", x, y - 1, 0xd8cbb8);
+      else if (e.type === "shoot" || e.type === "bigshot" || e.type === "enemyshot") fx.emit("flash", x, y, 0xfff6d0);
+      else if (e.type === "crumble") fx.emit("crumble", x, y, num(T.tile.body));
+      else if (e.type === "block" || e.type === "parried") fx.emit("clash", x, y, 0xffffff);
+      else if (e.type === "boom") fx.emit("boom", x, y, 0xffb04a, e.r ?? 20);
       else if (e.type === "hurt") flash = 0.15;
-      else if (e.type === "burst") add(e.n ?? 10, () => ({ k: "spark", x, y, vx: (R() - 0.5) * 200, vy: (R() - 0.8) * 200, t: 0.5, c: e.color ?? T.tile.accent }));
+      else if (e.type === "burst") fx.emit("pick", x, y, e.color ? num(e.color) : accent, e.n ?? 10);
     }
     if (world?.p?.state === "dash" && frame % 3 === 0) ghosts.push({ x: world.p.x, y: world.p.y, face: world.p.face, t: 0.18, state: "dash", p: world.p });
   }
@@ -97,19 +104,9 @@ export function createArt(look, theme = {}) {
     const blink = p.inv > 0 && p.alive && Math.floor(p.inv * 14) % 2 === 0;
     if (!blink || REDUCED) figure(p, "hero", { alpha: blink ? 0.5 : 1, charge: p.charge, gunAim: p.m.gun ? p.aim : null });
     for (const s of world.shots) drawShot(s, time);
-    // Particles.
-    for (const q of parts) {
-      q.t -= dt; if (q.t <= 0) continue;
-      q.x += (q.vx ?? 0) * dt; q.y += (q.vy ?? 0) * dt;
-      if (q.k === "spark" || q.k === "chunk") q.vy += 500 * dt;
-      if (q.k === "spark") line(q.x, q.y, q.x - (q.vx ?? 0) * 0.02, q.y - (q.vy ?? 0) * 0.02, 1.2, q.c, Math.min(1, q.t * 5));
-      else if (q.k === "chunk") rect(q.x - 2, q.y - 2, 4, 4, q.c);
-      else if (q.k === "dust" || q.k === "smoke") disc(q.x, q.y, (q.r ?? 3) * (q.k === "smoke" ? 1.6 - q.t : 1), q.k === "smoke" ? "#3a3440" : "#d8cbb8", Math.min(0.7, q.t * 2));
-      else if (q.k === "flash") disc(q.x, q.y, q.r, "#fff6d0", 0.9);
-      else if (q.k === "blast") { glow(true, "#ff9a3a", 16); disc(q.x, q.y, q.r * (1.2 - q.t * 1.5), "#ffb04a", Math.min(1, q.t * 4)); disc(q.x, q.y, q.r * (0.8 - q.t), "#fff4c0", Math.min(1, q.t * 4)); glow(false); }
-      else if (q.k === "star") { line(q.x - 7, q.y, q.x + 7, q.y, 1.5, "#ffffff"); line(q.x, q.y - 7, q.x, q.y + 7, 1.5, "#ffffff"); }
-    }
-    for (let i = parts.length - 1; i >= 0; i--) if (parts[i].t <= 0) parts.splice(i, 1);
+    // Particles: the shared kit, moved by this frame's real time (0 while paused).
+    fx.update(dt);
+    drawFx(ctx, fx, painted);
     extra.over?.(ctx, S);
     // Screen-space finish: haze and light (painted), a red flash when hurt.
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -120,17 +117,19 @@ export function createArt(look, theme = {}) {
   }
 
   // ---- drawing helpers in world units (the transform scales them) ----
-  function rect(x, y, w, h, c, a = 1) { ctx.globalAlpha = a; ctx.fillStyle = c; if (painted) ctx.fillRect(x, y, w, h); else ctx.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); ctx.globalAlpha = 1; }
+  function rect(x, y, w, h, c, a = 1) { ctx.globalAlpha = a; ctx.fillStyle = c; if (smooth) ctx.fillRect(x, y, w, h); else ctx.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); ctx.globalAlpha = 1; }
   function disc(x, y, r, c, a = 1) {
     ctx.globalAlpha = a; ctx.fillStyle = c;
-    if (painted) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+    if (poly3 && c[0] === "#") facetDisc(ctx, x, y, r, c);
+    else if (smooth) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
     else { const R0 = Math.max(0.5, r); for (let yy = -Math.floor(R0); yy <= Math.floor(R0); yy++) { const w = Math.floor(Math.sqrt(R0 * R0 - yy * yy) + 0.35); ctx.fillRect(Math.round(x) - w, Math.round(y) + yy, w * 2 + 1, 1); } }
     ctx.globalAlpha = 1;
   }
   // A thick line: stamped squares in the pixel look (hard edges), a round-capped stroke when painted.
   function line(x0, y0, x1, y1, th, c, a = 1) {
     ctx.globalAlpha = a;
-    if (painted) { ctx.strokeStyle = c; ctx.lineWidth = th; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
+    if (poly3 && c[0] === "#") facetLine(ctx, x0, y0, x1, y1, th, c);
+    else if (smooth) { ctx.strokeStyle = c; ctx.lineWidth = th; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
     else {
       ctx.fillStyle = c;
       const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 1.5)), s = Math.max(1, Math.round(th)), h = Math.floor(s / 2);
@@ -436,13 +435,14 @@ export function createArt(look, theme = {}) {
     ctx.globalAlpha = 1;
   }
   const finish = painted ? makeFinish(T, canvas.width, canvas.height) : null;
-  return { look, canvas, scale: S, draw, react, theme: T, get particles() { return parts.length; } };
+  return { look, canvas, scale: S, draw, react, theme: T, get particles() { return fx.count; }, get fx() { return fx.state; }, clear() { fx.clear(); ghosts.length = 0; flash = 0; } };
 }
 
 // ---- pre-rendered pieces (made once per look) ---------------------------------------------------------------------
 function makeCanvas(w, h) { const c = document.createElement("canvas"); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; }
-function makeSky(T, S, painted) {
+function makeSky(T, S, painted, poly3) {
   const c = makeCanvas(VIEW.w * S, VIEW.h * S), g = c.getContext("2d"), [a, b, h] = T.sky;
+  if (poly3) { lowSky(g, c.width, c.height, T.sky, T.sun, S); return c; }
   if (painted) {
     const gr = g.createLinearGradient(0, 0, 0, c.height); gr.addColorStop(0, a); gr.addColorStop(0.62, b); gr.addColorStop(1, h ?? b);
     g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
@@ -463,9 +463,10 @@ function makeSky(T, S, painted) {
   return c;
 }
 // One parallax layer: a panorama twice the view wide that repeats seamlessly.
-function makeLayer(L, index, T, S, painted) {
+function makeLayer(L, index, T, S, painted, poly3) {
   const W = VIEW.w * 2, H = VIEW.h, c = makeCanvas(W * S, H * S), g = c.getContext("2d"), rnd = rand(1000 + index * 97);
   g.scale(S, S);
+  if (poly3) { lowLayer(g, L, index, W, H, T.tile.accent); c.worldW = W; return c; }
   const base = L.base * H, top = (L.base - L.height) * H;
   const color = L.color;
   const shape = () => {
@@ -524,11 +525,12 @@ function makeLayer(L, index, T, S, painted) {
   c.worldW = W;
   return c;
 }
-function makeTiles(T, S, painted) {
+function makeTiles(T, S, painted, poly3) {
   const size = TILE * S, t = T.tile;
   const mk = (f, seed) => { const c = makeCanvas(size, size), g = c.getContext("2d"); g.scale(S, S); f(g, rand(seed)); return c; };
   const body = (g, rnd) => {
-    if (painted) {
+    if (poly3) lowBlock(g, rnd, TILE, t.body);
+    else if (painted) {
       const gr = g.createLinearGradient(0, 0, 0, TILE); gr.addColorStop(0, shade(t.body, 0.06)); gr.addColorStop(1, shade(t.body, -0.12)); g.fillStyle = gr; g.fillRect(0, 0, TILE, TILE);
       for (let i = 0; i < 10; i++) { g.globalAlpha = 0.12; g.fillStyle = rnd() < 0.5 ? shade(t.body, 0.3) : t.dark; g.beginPath(); g.ellipse(rnd() * TILE, rnd() * TILE, 1.5 + rnd() * 3, 1 + rnd() * 2, rnd(), 0, Math.PI * 2); g.fill(); }
       g.globalAlpha = 0.25; g.strokeStyle = t.dark; g.lineWidth = 0.6; g.beginPath(); g.moveTo(0, 8 + rnd() * 2); g.lineTo(TILE, 8 + rnd() * 2); g.moveTo(4 + rnd() * 8, 0); g.lineTo(4 + rnd() * 8, 8); g.stroke(); g.globalAlpha = 1;
@@ -540,7 +542,8 @@ function makeTiles(T, S, painted) {
   };
   const top = (g, rnd) => {
     body(g, rnd);
-    if (painted) {
+    if (poly3) lowTrim(g, rnd, TILE, t.top);
+    else if (painted) {
       const gr = g.createLinearGradient(0, 0, 0, 6); gr.addColorStop(0, shade(t.top, 0.25)); gr.addColorStop(1, shade(t.top, -0.15)); g.fillStyle = gr; g.fillRect(0, 0, TILE, 4.5);
       g.fillStyle = shade(t.top, -0.1); for (let x = 0; x < TILE; x += 2) { g.beginPath(); g.moveTo(x, 4); g.quadraticCurveTo(x + 1, 6 + rnd() * 3, x + 2, 4); g.fill(); }
       g.strokeStyle = shade(t.top, 0.45); g.lineWidth = 0.6; g.beginPath(); g.moveTo(0, 0.4); g.lineTo(TILE, 0.4); g.stroke();

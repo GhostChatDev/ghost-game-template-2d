@@ -130,7 +130,7 @@ const loop = createLoop({
   saveKey: `${SLUG}-save-v1`,
   onScreen: (s) => { sound.scene(s); document.body.classList.toggle("playing", s === "playing"); },
   onStart() {
-    input.reset();
+    input.reset(); art.clear();   // the last run's particles do not show in the next
     world = newWorld();
     score = 0; lives = LIVES; timeLeft = ROUND_S; won = false; respawnT = 0; keyFound = false; hurtLog = []; moves = {}; safeSpikes = new Set();
     sound.play("start");
@@ -276,7 +276,7 @@ Object.defineProperty(window, "game", { value: Object.freeze({
   get stats() { return { ...world.stats }; }, get hurtLog() { return hurtLog.slice(-30); }, get moves() { return { ...moves, safeSpikes: safeSpikes.size }; },
   get rules() { return { run: MOVES.run, careful: MOVES.careful, carefulSpeed: +(MOVES.run * CAREFUL).toFixed(1), fallHurt: MOVES.fallHurt, fallKill: MOVES.fallKill, parry: MOVES.parry, gateOpen: GATE_S }; },
   get map() { return LEVEL; }, get tile() { return TILE; },
-  get frames() { return host.frames; }, get steps() { return host.steps; }, get ready() { return host.ready; }, get particles() { return art.particles; },
+  get frames() { return host.frames; }, get steps() { return host.steps; }, get ready() { return host.ready; }, get particles() { return art.particles; }, get fx() { return art.fx; },
   get muted() { return sound.muted; }, get musicOff() { return sound.musicOff; }, get music() { return sound.musicInfo(); },
   get output() { return sound.output(); }, get sounds() { return sound.played; }, get soundLevels() { return sound.levels(); },
 }) });
