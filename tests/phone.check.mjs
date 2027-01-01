@@ -46,6 +46,22 @@ try {
   record("the level only goes down", samples.every((s, i) => !i || order[s.level] <= order[samples[i - 1].level]),
     [...new Set(samples.map((s) => s.level))].join(" -> "));
   record("no errors", errors.length === 0, errors.length ? errors.slice(0, 3).join("; ") : "none");
+  // A new round starts clean. A short round, then Play again; the count is read in the same tick as the click, before
+  // the new round has drawn a frame.
+  {
+    const short = await site.open({ size: { width: 390, height: 844 }, touch: true }, "?round=3&fx=high");
+    await press(short.page, "Play", true);
+    await runBot(short.page, folder, 20).catch(() => {});
+    await short.page.waitForFunction(() => window.game.screen === "over", null, { timeout: 60000 });
+    const n = await short.page.evaluate(() => {
+      const before = window.game.fx.alive;
+      document.querySelector("#screen-over button").click();
+      return { before, after: window.game.fx.alive, screen: window.game.screen };
+    });
+    record("a new round starts without the old particles", n.screen === "playing" && n.after === 0,
+      `${n.before} on the end screen, ${n.after} right after Play again (${n.screen})`);
+    await short.context.close();
+  }
 } finally {
   await context.close();
   await site.close();

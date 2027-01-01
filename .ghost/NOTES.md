@@ -43,7 +43,9 @@ fx.js kit with its own passing test; all 11 starters draw particles from it and 
 - cinematic/src/main.js
 - docs/TEMPLATES-PLAN.md
 - docs/bench/particles.mjs
+- fighter/src/draw.js
 - fighter/src/fx.js
+- fighter/src/main.js
 - index.html
 - littlejs/src/fx.js
 - littlejs/src/main.js
@@ -75,4 +77,4 @@ fx.js kit with its own passing test; all 11 starters draw particles from it and 
 - tower-defense/src/fx-phaser.js
 - tower-defense/src/fx.js
 
-<!-- Ghost Code wrote: 21b8f8,fee514,c058fd,3b88cb,3c6913,26c3ab,ea7595,5c50bc,a09af5,b86232,e5e215,7554d9,888542,1b908c,cf20d8,6c303c,7b2494,0f827d,2a1c7c,840ff3,4ed845,6a6a14,1ef1b3,76e244,4b062c,6b7a46,b8606e,85898a,615c10,3c01f2,fa4c33,52930a,56bf29,f4ea31,a90419,ed174e,48f35a,126fff,a74b31,04c4c5,55a7ee,d2a3a7,2f87a3,9a8ff1,2a95e2,373d13,e06880,0193b7,ba0341,6558d5,e4260c,2766da,677f69,61c39e,900996,0ef726,952aec,b8bcc2,2108eb,a70e34,fdd653,708a1b,e162be,27932a -->
+<!-- Ghost Code wrote: 21b8f8,fee514,c058fd,3b88cb,3c6913,26c3ab,ea7595,5c50bc,a09af5,b86232,e5e215,7554d9,888542,1b908c,cf20d8,6c303c,7b2494,0f827d,2a1c7c,840ff3,4ed845,6a6a14,1ef1b3,76e244,4b062c,6b7a46,b8606e,85898a,615c10,3c01f2,fa4c33,52930a,56bf29,e23330,f4ea31,82650c,a90419,ed174e,48f35a,126fff,a74b31,04c4c5,55a7ee,d2a3a7,2f87a3,9a8ff1,2a95e2,373d13,e06880,0193b7,ba0341,6558d5,e4260c,2766da,677f69,61c39e,900996,0ef726,952aec,b8bcc2,2108eb,a70e34,fdd653,708a1b,e162be,27932a -->

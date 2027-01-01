@@ -266,5 +266,6 @@ export function createDraw(look, theme) {
     }
     if (flash > 0) { ctx.globalAlpha = REDUCED ? 0 : flash * 5; ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, VIEW.w, VIEW.h); ctx.globalAlpha = 1; flash -= dt; }
   }
-  return { look, canvas, react, draw, get particles() { return fx.count; }, get fx() { return fx.state; } };
+  return { look, canvas, react, draw, get particles() { return fx.count; }, get fx() { return fx.state; },
+    clear() { fx.clear(); for (const m of marks) m.t = 0; trails.clear(); cloth.clear(); flash = 0; } };
 }
