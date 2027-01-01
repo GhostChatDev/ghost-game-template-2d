@@ -123,6 +123,27 @@ for (const [level, each] of [["low", 1], ["mid", 2], ["high", 4]]) {
   record("fixed storage", Object.values(fx.p).every((a, i) => a === before[i] && a.length === CAPS.high) && bigger === 0, `same arrays, ${bigger} drawn past their counted size`);
 }
 
+// One long frame (coming back to a hidden tab; the games cap it at 0.25 s) is not a slow phone. Many are.
+{
+  const fx = createFx({ w: W, h: H });
+  for (let i = 0; i < 200; i++) fx.update(1 / 60);
+  const before = fx.level;
+  fx.update(0.25);
+  for (let i = 0; i < 60; i++) fx.update(1 / 60);
+  const after = fx.level;
+  for (let i = 0; i < 120; i++) fx.update(0.25);
+  record("one long gap keeps the level", after === before && fx.level === "low", `${before} -> ${after} after one gap -> ${fx.level} when every frame is 0.25 s`);
+}
+
+// Reduced motion: the still win confetti is where the win was, also far along a scrolling level.
+for (const up of [false, true]) {
+  const fx = make("high", { reduced: true, up });
+  fx.emit("confetti", 3000, 100); fx.update(1 / 60);
+  const xs = Array.from(fx.p.x.slice(0, fx.count)), ys = Array.from(fx.p.y.slice(0, fx.count));
+  record(`reduced confetti is at the win (${up ? "y up" : "y down"})`, fx.count === 20 && xs.every((x) => Math.abs(x - 3000) <= W / 2) && ys.every((y) => Math.abs(y - 100) <= H / 2),
+    `${fx.count} pieces, x ${Math.round(Math.min(...xs))} to ${Math.round(Math.max(...xs))} for a win at 3000`);
+}
+
 // Asking how a particle looks makes no new object: it is asked for every particle in every frame.
 {
   const fx = make("high");

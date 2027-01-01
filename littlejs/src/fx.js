@@ -29,7 +29,7 @@ export function createFx({ w, h, up = false, seed = 1, level = new URLSearchPara
   const q = { type: new Uint8Array(QUEUE), x: new Float32Array(QUEUE), y: new Float32Array(QUEUE), colour: new Uint32Array(QUEUE), arg: new Float32Array(QUEUE) };
   let n = 0, queued = 0, dropped = 0, area = 0, due = 0, s = seed % 2147483647 || 1;
   const owed = { trail: 0, mote: 0 };
-  const timer = { first: 0, firstFrames: 0, started: false, sum: 0, frames: 0 };
+  const timer = { first: 0, firstFrames: 0, started: false, sum: 0, frames: 0, long: 0 };
   const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
 
   function remove(i) {
@@ -72,7 +72,7 @@ export function createFx({ w, h, up = false, seed = 1, level = new URLSearchPara
   }
   function burst(type, x, y, c, arg = 0) {
     if (reduced) {   // one fading flash, and the win says so with a few still pieces
-      if (type === "confetti") { for (let k = 0; k < 20; k++) add(KIND.confetti, R() * w, R() * h, 0, 0, 1.5, 5, PARTY[k % PARTY.length], DECOR); return; }
+      if (type === "confetti") { for (let k = 0; k < 20; k++) add(KIND.confetti, x + (R() - 0.5) * w * 0.5, y - down * R() * h * 0.3, 0, 0, 1.5, 5, PARTY[k % PARTY.length], DECOR); return; }
       add(KIND.dot, x, y, 0, 0, 0.3, 12, c, type === "hit" ? NEEDED : DECOR);
       return;
     }
@@ -111,7 +111,9 @@ export function createFx({ w, h, up = false, seed = 1, level = new URLSearchPara
     while (n > cap) { remove(n - 1); dropped++; }
   }
   function watch(dt) {
-    if (forced || !(dt > 0) || dt > 0.5) return;   // a hidden tab is not a slow phone
+    if (forced || !(dt > 0)) return;
+    // A long frame or two is a hidden tab coming back (the games cap it at 0.25 s), not a slow phone. Three in a row are.
+    if (dt < 0.2) timer.long = 0; else if (++timer.long < 3) return;
     if (!timer.started) {
       timer.first += dt; timer.firstFrames++;
       if (timer.first < 2) return;
