@@ -15,11 +15,12 @@ The plan file lists every existing template, the 18 first genres plus 50 fast ga
 - Look at Comet Kit: all art looks (low poly, painted) and game types
 - Write the plan file
 - Re-read the plan and save it to the repo
+- Add 50 fast game types and the feel rules to the plan
+- Re-read, save and check
 
 ## Left
 
-- Add 50 fast game types and the feel rules to the plan (in progress: its work so far is in this save, not checked yet)
-- Re-read, save and check
+- (none)
 
 ## Decisions
 
@@ -31,5 +32,6 @@ The plan file lists every existing template, the 18 first genres plus 50 fast ga
 ## Files touched
 
 - docs/TEMPLATES-PLAN.md
+- docs/bench/particles.mjs
 
-<!-- Ghost Code wrote: 21b8f8,fee514,c058fd,3b88cb,3b95d3,26c3ab,39acc0,28a7e9,cd10a9,badef6,a13f55,888542,2abf33,07c6fb,6c303c,32a65f,9dcc0d,fd1dbd,1aae60,4ed845,52930a -->
+<!-- Ghost Code wrote: 21b8f8,fee514,c058fd,3b88cb,3b95d3,26c3ab,39acc0,28a7e9,cd10a9,badef6,a13f55,d1423d,07c6fb,888542,5883c9,6c303c,32a65f,9dcc0d,fd1dbd,1aae60,4ed845,52930a,56bf29 -->

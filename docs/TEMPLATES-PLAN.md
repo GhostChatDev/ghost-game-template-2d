@@ -189,8 +189,25 @@ character, move list, level or art is copied: this repo's rule, and the reason e
 | 49 | `typer/` | words come down; type them to shoot | clearing the screen at full typing speed |
 | 50 | `lanepush/` | send units down one lane in real time, break the enemy base | the push that breaks through |
 
-`beltbrawl/` (19) needs a depth lane the fighter core does not have, and `kart/` (46) reuses the racer of Wave 3:
-both come after what they build on.
+### Build order of the fast 50
+
+All 50 are scheduled. One template per pull request, in this order inside a wave:
+
+| Wave | What | Numbers | Count |
+| --- | --- | --- | --- |
+| 5 | the first five, one for each feel you named | 1, 2, 13, 20, 4 | 5 |
+| 6 | the rest of side-view action | 3, 5, 6, 7, 8, 9, 10 | 7 |
+| 7 | the rest of the duels | 11, 12, 14, 15, 16, 17, 18, then 19 | 8 |
+| 8 | the rest of the top-down arena | 21 to 28 | 8 |
+| 9 | one screen, one idea | 29 to 39 | 11 |
+| 10 | speed and rhythm | 40 to 45, then 46 | 7 |
+| 11 | fast puzzle and fast strategy | 47 to 50 | 4 |
+
+- Wave 5 starts the new arena core (`src/arena.js`) with `twinstick/` (20); Wave 8 reuses it.
+- `beltbrawl/` (19) needs a depth lane the fighter core does not have, so it is last in its wave. `kart/` (46)
+  reuses `racer/`, so `racer/` moves up from Wave 3 and is built in Wave 10, right before `kart/`.
+- **Order of everything:** Wave 0 (the kit), Wave 5, Wave 1, Waves 6 to 11, then Waves 2 to 4. The fast games come
+  first because they are what was asked for last.
 
 ## 3B. What makes a fast game feel good (the numbers)
 
@@ -221,18 +238,25 @@ shown, and a reward is never far away. Each is a number, so each can be checked.
 - **Hit stop, slow motion and knock-back are rules** (a frame counter in `step`), so the bot plays the same game.
   Shake, flash, sparks and number pops are drawing only.
 - **Difficulty** goes up a small step every 20 to 30 s, and drops back a step after a death.
-- **Reduced motion:** no shake, no whole-screen flash, no slow motion; hit stop and sounds stay.
+- **Reduced motion** switches off drawing only: no shake, no whole-screen flash, no camera zoom. Hit stop, slow
+  motion and sounds stay, because they are rules: the game plays the same for every player and for the bot.
 - `window.game.feel = { rewards, combo, lastRewardAt }`, read-only, a new field, so the checks can time the rewards.
 
 **Honest limit.** No plan can promise that every gamer feels it: a fighting-game fan and a one-tap player want
 different things, which is why there are six groups. And the templates carry no tricks that only look like fun:
 no loot boxes, no fake countdowns, no "pay to go on". The hook is skill and clear feedback.
 
-**Honest advice:** 18 + 50 is 68 new folders, and today there are 11. Nobody keeps 79 games green: every
-shared-file fix would touch all of them and CI would run 79 jobs. So: build Wave 0 (the kit), then five fast ones
-that cover the references, `slash/`, `bossrush/`, `juggle/`, `twinstick/` and `onehit/`, and play them on a phone.
-After that, build a type when a real game needs it. Section 3A is a menu to pick from, not a promise of 50 folders.
-A template nobody starts from is only upkeep.
+**What 79 games cost, and how the plan pays for it.** 18 + 50 is 68 new folders; today there are 11. At 79,
+every shared-file fix touches up to 79 copies and CI would run 79 browser jobs on every save. Two things keep that
+workable, both part of Wave 0:
+
+- CI runs the browser checks only for the folders a commit changed, and all of them once a night and on request.
+  That is a change to the protected workflow file (section 9).
+- Shared cores stay byte-for-byte the same in every copy (`tests/shared.check.mjs`), and one tool command copies a
+  changed shared file into every folder that has it, so a fix is one edit.
+
+**Honest advice (the owner decides; the schedule above stands either way):** stop after Wave 5 and play those five
+on a real phone before Wave 1. If the feel is wrong there, it is wrong in all 50, and it is cheap to fix in five.
 
 ## 4. The particle kit (`src/fx.js`)
 
@@ -246,16 +270,17 @@ rules: the rules push events (`hit`, `kill`, `land`, ...), the kit turns them in
 - Remove by swap: the dead particle is overwritten by the last live one and the count drops by one. No `splice`.
 - Memory is known in advance: `cap x (9 x 4 + 1 + 4) = cap x 41 bytes`. At the largest cap, 1024, that is 42 KB.
 
-**Measured** in the sandbox (Node 22, 6000 frames, update only, `/tmp/bench/p.mjs`):
+**Measured** in the sandbox (Node 22, 6000 frames, update only). The script is in the repository, so anybody can
+run it again: `node docs/bench/particles.mjs`. One run; the single values move from run to run, the ratio holds.
 
-| Cap, new per frame | Today's way (objects + splice) | Pool | Objects made in 100 s |
-| --- | --- | --- | --- |
-| 260, 6 | 9.8 µs a frame | 3.3 µs | 36,000 vs 0 |
-| 512, 12 | 29.4 µs | 2.8 µs | 72,000 vs 0 |
-| 1024, 24 | 66.5 µs | 6.5 µs | 144,000 vs 0 |
-| 2048, 48 | 265.5 µs | 11.2 µs | 288,000 vs 0 |
+| Cap, new per frame | Today's way (objects + splice) | Pool | Times faster | Objects made in 100 s |
+| --- | --- | --- | --- | --- |
+| 260, 6 | 10.5 µs a frame | 3.4 µs | 3.1 | 36,000 vs 0 |
+| 512, 12 | 17.9 µs | 2.7 µs | 6.6 | 72,000 vs 0 |
+| 1024, 24 | 62.3 µs | 5.4 µs | 11.6 | 144,000 vs 0 |
+| 2048, 48 | 241.5 µs | 11.0 µs | 22.0 | 288,000 vs 0 |
 
-What this says: the update is cheap either way at today's cap; the pool wins 3x at 260 and 10x at 1024, and it
+What this says: the update is cheap either way at today's cap; the pool wins about 3x at 260 and about 11x at 1024, and it
 makes no garbage, which is what causes the small stutters on a phone. The update is **not** the limit. Drawing is
 (4.3), and the sandbox has no graphics chip, so drawing cost on a phone is not measured here.
 
@@ -303,10 +328,25 @@ Per-effect budget (starting values; each template's table goes in its `PRODUCT.m
   One particle may be bigger (a blast ring) when the sum still fits: the kit keeps a running sum of `size x size`
   and shrinks a new particle that would pass the limit. Sizes are in world units, so the 960 x 544 view draws them
   at twice the pixels and the share of the view stays the same.
-- **In Phaser-drawn starters** (`phaser`, `platformer`, `tower-defense`, `match3`) there are two ways to show the
-  kit: a second canvas on top of the game's, or Phaser's own particle emitter fed by the same events. Step 0.1
-  starts by timing both under the slow-phone check and keeps the faster one. Not decided here because it was not
-  measured. (The web search limit was hit, so Phaser 4's emitter options are unchecked too.)
+- **Who holds and draws the particles, per kind of starter** (decided from the engines' own code, read in
+  `node_modules` at the pinned versions, Phaser 4.2.1 and LittleJS 1.31.2):
+
+  | Starters | Held and drawn by | Why (file and line in the engine) |
+  | --- | --- | --- |
+  | `action/` pack, `fighter/` (they draw on their own 2D canvas) | the kit's pool, stamped with `drawImage` | no engine between the pool and the canvas |
+  | `phaser/`, `platformer/`, `tower-defense/`, `match3/` | Phaser's own emitter, one per kind, fed by the kit | it reuses dead particles (`ParticleEmitter.js:2718`), can make them all at start-up (`reserve`, `:2170`), stops a burst at its limit (`maxAliveParticles`, `atLimit()` at `:2700` and inside the loop) and draws in the game's own WebGL batch, so no second canvas |
+  | `littlejs/` | the kit's pool, drawn with the engine's `drawRect` / `drawTile` | LittleJS's emitter makes one new object per particle (`littlejs.esm.js:13992`), which is the garbage this plan removes; its draw calls are batched, and a batch ends when additive blending changes (`:15281`), so bright particles are drawn together |
+
+  In the Phaser starters the kit still decides everything that is a number (how many, the crowd rule, the area
+  sum, the level); each emitter gets `reserve(its share)` and `maxAliveParticles = its share`, the shares add up
+  to the cap, and `game.fx.alive` is the sum of `getAliveParticleCount()`. Two settings to make: `sortCallback =
+  null` (the WebGL drawer sorts the alive list every frame when it is set, `ParticleEmitterWebGLRenderer.js:71`),
+  and new particles added at the end (`particleBringToTop`, the default; the other way uses `unshift`).
+- Phaser's `SpriteGPULayer` (one draw call for very many quads) is **not** used for particles: its own notes say to
+  fill it once and leave it, because every change updates the whole buffer. It fits a still background.
+- This choice rests on reading the code, not on timing: the sandbox has no graphics chip, so a timing of the two
+  ways here would say nothing about a phone. Step 0.1 keeps a second canvas as the fallback and the slow-phone
+  check (section 7) plus the real-phone look (section 5) decide whether it is ever needed.
 
 ### 4.4 Quality levels, and what happens when the pool is full
 
@@ -408,7 +448,7 @@ New, in new files:
 | `tests/fx.check.mjs` (no browser) | the pool never passes its cap (10,000 random bursts); swap-remove loses no live particle; the same seed gives the same particles; reduced motion cuts the count; no array is made after start-up; the summed area never passes 60% of the view at any level (4.3); 200 kill bursts in one frame fit inside 80% of the cap at every level (4.4) |
 | `tests/phone.check.mjs <folder>` | with the processor slowed 4x (`Emulation.setCPUThrottlingRate`) and a phone-sized screen, a minute of bot play: middle frame 16.7 ms or less, 95 of 100 under 33 ms, `game.fx.alive <= game.fx.cap` at every sample, and the level only ever went down |
 | the bot, with and without particles | same score and same end with `?fx=low` and `?fx=high`: particles never change the rules |
-| the feel checks, for every fast template (3B), inside its genre checks | in a bot run read from `game.feel`: the first reward within 10 s; the middle gap between rewards 5 s or less; dying to playing again 1.0 s or less; whole-screen flashes 3 a second at most; with reduced motion no shake and no flash |
+| the feel checks, for every fast template (3B), inside its genre checks | in a bot run read from `game.feel`: the first reward within 10 s; the middle gap between rewards 5 s or less; dying to playing again 1.0 s or less; whole-screen flashes 3 a second at most; with reduced motion no shake and no flash, and the bot ends with the same score and the same frame count as without it |
 
 Each new genre also adds to its `ghost.json` a genre name, and its own genre checks: the three the skill guide
 lists for that genre (for a runner: no input ends in "over"; holding on survives longer than doing nothing; the
@@ -429,6 +469,8 @@ One template per pull request. Each file under 250 lines, one job each (`main.js
 
 ## 9. Needs a yes from the owner
 
+- **CI runs only the changed folders** on a save, and every folder once a night and on request (section 3A). This
+  is part of the same workflow change as the next point.
 - **Two protected files change.** New checks must run in `.github/workflows/checks.yml` (two steps), and new genres
   need `tests/genre.check.mjs` to load a genre's own file from `tests/genres/`. Both are small, done once in Wave 0,
   and each waits for an approval tap. After that a new genre is only new files.
@@ -439,7 +481,8 @@ One template per pull request. Each file under 250 lines, one job each (`main.js
 ## 10. Not checked in this plan
 
 - Drawing speed on a real phone, or even on a phone graphics chip. Only the update maths was timed.
-- Phaser 4's own particle emitter and LittleJS's: not read, the web search limit was reached. Step 0.1 times them.
+- Phaser 4's and LittleJS's particle code was read from the installed engines (4.3), not from their web pages: the
+  web search limit was reached. Neither emitter was run or timed.
 - `phone.check.mjs` numbers (16.7 ms, 33 ms) are targets. If today's starters miss them, the starters get fixed
   first; the targets change only with a written reason.
 - The 68 game ideas (18 in section 3, 50 in 3A) are outlines. Each needs its own one-page brief before code.
