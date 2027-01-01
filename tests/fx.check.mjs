@@ -1,5 +1,6 @@
 // The particle kit, without a browser: its limits, its maths and the crowd rule.
 //   node tests/fx.check.mjs
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { createFx, startLevel, CAPS, KIND, look } from "../phaser/src/fx.js";
 
 let failed = 0;
@@ -120,6 +121,19 @@ for (const [level, each] of [["low", 1], ["mid", 2], ["high", 4]]) {
     for (let i = 0; i < fx.count; i++) if (look(fx, i).size > fx.p.size[i] + 1e-3) bigger++;
   }
   record("fixed storage", Object.values(fx.p).every((a, i) => a === before[i] && a.length === CAPS.high) && bigger === 0, `same arrays, ${bigger} drawn past their counted size`);
+}
+
+// The kit, its drawers and the Low poly shapes are copies, one in each folder that uses them: all the same.
+{
+  const root = new URL("../", import.meta.url);
+  const folders = readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(new URL(`${d.name}/ghost.json`, root))).map((d) => d.name);
+  for (const file of ["fx.js", "fx-draw.js", "fx-phaser.js", "fx-littlejs.js", "art-lowpoly.js"]) {
+    const copies = folders.filter((f) => existsSync(new URL(`${f}/src/${file}`, root))).map((f) => [f, readFileSync(new URL(`${f}/src/${file}`, root), "utf8")]);
+    const odd = copies.filter(([, text]) => text !== copies[0][1]).map(([f]) => f);
+    if (copies.length) record(`src/${file} is one file`, !odd.length, odd.length ? `differs in ${odd.join(", ")} (from ${copies[0][0]})` : `the same in ${copies.map(([f]) => f).join(", ")}`);
+  }
+  const without = folders.filter((f) => !existsSync(new URL(`${f}/src/fx.js`, root)));
+  record("every starter has the kit", !without.length, without.length ? `missing in ${without.join(", ")}` : `${folders.length} folders`);
 }
 
 console.log(failed ? `\n${failed} particle checks failed` : "\nThe particle kit holds its limits.");

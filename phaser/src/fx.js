@@ -1,4 +1,4 @@
-// The particle kit of the starters (the same file in every folder; tests/shared.check.mjs compares them). It knows no
+// The particle kit of the starters (the same file in every folder; tests/fx.check.mjs compares them). It knows no
 // engine and never touches the rules: the game says what happened (emit), the kit turns that into particles while
 // drawing. A fixed pool in typed arrays, made once: nothing is created while the game plays.
 export const CAPS = { low: 256, mid: 512, high: 1024 };
