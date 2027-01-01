@@ -12,11 +12,11 @@ fx.js kit with its own passing test; all 11 starters draw particles from it and 
 
 - Particle kit and its test
 - Particles in the 5 starters that have none
+- Move the action pack and fighter onto the kit
 
 ## Left
 
-- Move the action pack and fighter onto the kit (in progress: its work so far is in this save, not checked yet)
-- Low poly look
+- Low poly look (in progress: its work so far is in this save, not checked yet)
 - Slow-phone check
 - Checks workflow (needs your tap) and final run
 
@@ -29,10 +29,12 @@ fx.js kit with its own passing test; all 11 starters draw particles from it and 
 
 ## Files touched
 
+- action/src/art-lowpoly.js
 - action/src/art.js
 - action/src/fx-draw.js
 - action/src/fx.js
 - action/src/main.js
+- cinematic/src/art-lowpoly.js
 - cinematic/src/art.js
 - cinematic/src/fx-draw.js
 - cinematic/src/fx.js
@@ -41,16 +43,19 @@ fx.js kit with its own passing test; all 11 starters draw particles from it and 
 - docs/bench/particles.mjs
 - littlejs/src/fx.js
 - match3/src/fx.js
+- metroidvania/src/art-lowpoly.js
 - metroidvania/src/art.js
 - metroidvania/src/fx-draw.js
 - metroidvania/src/fx.js
 - metroidvania/src/main.js
 - phaser/src/fx.js
 - platformer/src/fx.js
+- roguelite/src/art-lowpoly.js
 - roguelite/src/art.js
 - roguelite/src/fx-draw.js
 - roguelite/src/fx.js
 - roguelite/src/main.js
+- run-gun/src/art-lowpoly.js
 - run-gun/src/art.js
 - run-gun/src/fx-draw.js
 - run-gun/src/fx.js
@@ -58,4 +63,4 @@ fx.js kit with its own passing test; all 11 starters draw particles from it and 
 - tests/fx.check.mjs
 - tower-defense/src/fx.js
 
-<!-- Ghost Code wrote: 21b8f8,fee514,c058fd,3b88cb,3c6913,26c3ab,ea7595,5c50bc,888542,8daeed,066c76,e5e215,7554d9,6c303c,7b2494,0f827d,2a1c7c,840ff3,4ed845,1ef1b3,76e244,4b062c,6b7a46,85898a,615c10,3c01f2,fa4c33,52930a,56bf29,ed174e,a74b31,55a7ee,d2a3a7,2f87a3,9a8ff1,373d13,0193b7,6558d5,e4260c,2766da,677f69,900996,0ef726,952aec,b8bcc2,2108eb,27932a -->
+<!-- Ghost Code wrote: 21b8f8,fee514,c058fd,3b88cb,3c6913,26c3ab,ea7595,5c50bc,a09af5,888542,e23d51,e5e215,7554d9,6c303c,7b2494,0f827d,2a1c7c,840ff3,4ed845,6a6a14,1ef1b3,76e244,4b062c,6b7a46,b8606e,85898a,615c10,3c01f2,fa4c33,52930a,56bf29,ed174e,a74b31,04c4c5,55a7ee,d2a3a7,2f87a3,9a8ff1,373d13,0193b7,ba0341,6558d5,e4260c,2766da,677f69,61c39e,900996,0ef726,952aec,b8bcc2,2108eb,27932a -->

@@ -1,4 +1,5 @@
-// The art of the 2D action starters (the same file in all five; CI checks that): one world, two looks.
+// The art of the 2D action starters (the same file in all five; CI checks that): one world, three looks.
+//   lowpoly  a 960 x 544 canvas: every shape cut into flat triangles in three tones (src/art-lowpoly.js)
 //   pixel    a 480 x 272 canvas shown with hard pixels: stamped sprites with a dark outline, flat palette, dithered sky
 //   painted  a 960 x 544 canvas: soft gradients, painted parallax hills and buildings, glowing blades, rim light, haze
 // Everything is drawn by code from a theme (colours and shapes) that each game passes in: no image files.
@@ -6,8 +7,9 @@
 import { TILE, VIEW, SOLID } from "./action.js";
 import { createFx } from "./fx.js";
 import { drawFx } from "./fx-draw.js";
+import { facetDisc, facetLine, lowSky, lowLayer, lowBlock, lowTrim } from "./art-lowpoly.js";
 
-export const LOOKS = { pixel: "Pixel", painted: "Painted" };
+export const LOOKS = { pixel: "Pixel", painted: "Painted", lowpoly: "Low poly" };
 const REDUCED = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const rand = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 const hex = (c) => { const n = parseInt(c.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -43,13 +45,13 @@ let kit = null;   // one particle kit a visit, so a change of look keeps the lev
 
 export function createArt(look, theme = {}) {
   const T = { ...THEME, ...theme, tile: { ...THEME.tile, ...theme.tile }, hero: { ...THEME.hero, ...theme.hero }, figures: { ...FIGURES, ...theme.figures } };
-  const painted = look === "painted", S = painted ? 2 : 1;
+  const painted = look === "painted", poly3 = look === "lowpoly", smooth = painted || poly3, S = smooth ? 2 : 1;
   const canvas = document.createElement("canvas");
   canvas.width = VIEW.w * S; canvas.height = VIEW.h * S;
   const ctx = canvas.getContext("2d");
-  ctx.imageSmoothingEnabled = painted;
-  const sky = makeSky(T, S, painted), layers = T.layers.map((l, i) => makeLayer(l, i, T, S, painted));
-  const tiles = makeTiles(T, S, painted);
+  ctx.imageSmoothingEnabled = smooth;
+  const sky = makeSky(T, S, painted, poly3), layers = T.layers.map((l, i) => makeLayer(l, i, T, S, painted, poly3));
+  const tiles = makeTiles(T, S, painted, poly3);
   const trails = new WeakMap(), ghosts = [];
   const fx = (kit ??= createFx({ w: VIEW.w, h: VIEW.h, reduced: REDUCED }));
   let flash = 0, frame = 0;
@@ -115,17 +117,19 @@ export function createArt(look, theme = {}) {
   }
 
   // ---- drawing helpers in world units (the transform scales them) ----
-  function rect(x, y, w, h, c, a = 1) { ctx.globalAlpha = a; ctx.fillStyle = c; if (painted) ctx.fillRect(x, y, w, h); else ctx.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); ctx.globalAlpha = 1; }
+  function rect(x, y, w, h, c, a = 1) { ctx.globalAlpha = a; ctx.fillStyle = c; if (smooth) ctx.fillRect(x, y, w, h); else ctx.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); ctx.globalAlpha = 1; }
   function disc(x, y, r, c, a = 1) {
     ctx.globalAlpha = a; ctx.fillStyle = c;
-    if (painted) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+    if (poly3 && c[0] === "#") facetDisc(ctx, x, y, r, c);
+    else if (smooth) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
     else { const R0 = Math.max(0.5, r); for (let yy = -Math.floor(R0); yy <= Math.floor(R0); yy++) { const w = Math.floor(Math.sqrt(R0 * R0 - yy * yy) + 0.35); ctx.fillRect(Math.round(x) - w, Math.round(y) + yy, w * 2 + 1, 1); } }
     ctx.globalAlpha = 1;
   }
   // A thick line: stamped squares in the pixel look (hard edges), a round-capped stroke when painted.
   function line(x0, y0, x1, y1, th, c, a = 1) {
     ctx.globalAlpha = a;
-    if (painted) { ctx.strokeStyle = c; ctx.lineWidth = th; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
+    if (poly3 && c[0] === "#") facetLine(ctx, x0, y0, x1, y1, th, c);
+    else if (smooth) { ctx.strokeStyle = c; ctx.lineWidth = th; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
     else {
       ctx.fillStyle = c;
       const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 1.5)), s = Math.max(1, Math.round(th)), h = Math.floor(s / 2);
@@ -436,8 +440,9 @@ export function createArt(look, theme = {}) {
 
 // ---- pre-rendered pieces (made once per look) ---------------------------------------------------------------------
 function makeCanvas(w, h) { const c = document.createElement("canvas"); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; }
-function makeSky(T, S, painted) {
+function makeSky(T, S, painted, poly3) {
   const c = makeCanvas(VIEW.w * S, VIEW.h * S), g = c.getContext("2d"), [a, b, h] = T.sky;
+  if (poly3) { lowSky(g, c.width, c.height, T.sky, T.sun, S); return c; }
   if (painted) {
     const gr = g.createLinearGradient(0, 0, 0, c.height); gr.addColorStop(0, a); gr.addColorStop(0.62, b); gr.addColorStop(1, h ?? b);
     g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
@@ -458,9 +463,10 @@ function makeSky(T, S, painted) {
   return c;
 }
 // One parallax layer: a panorama twice the view wide that repeats seamlessly.
-function makeLayer(L, index, T, S, painted) {
+function makeLayer(L, index, T, S, painted, poly3) {
   const W = VIEW.w * 2, H = VIEW.h, c = makeCanvas(W * S, H * S), g = c.getContext("2d"), rnd = rand(1000 + index * 97);
   g.scale(S, S);
+  if (poly3) { lowLayer(g, L, index, W, H, T.tile.accent); c.worldW = W; return c; }
   const base = L.base * H, top = (L.base - L.height) * H;
   const color = L.color;
   const shape = () => {
@@ -519,11 +525,12 @@ function makeLayer(L, index, T, S, painted) {
   c.worldW = W;
   return c;
 }
-function makeTiles(T, S, painted) {
+function makeTiles(T, S, painted, poly3) {
   const size = TILE * S, t = T.tile;
   const mk = (f, seed) => { const c = makeCanvas(size, size), g = c.getContext("2d"); g.scale(S, S); f(g, rand(seed)); return c; };
   const body = (g, rnd) => {
-    if (painted) {
+    if (poly3) lowBlock(g, rnd, TILE, t.body);
+    else if (painted) {
       const gr = g.createLinearGradient(0, 0, 0, TILE); gr.addColorStop(0, shade(t.body, 0.06)); gr.addColorStop(1, shade(t.body, -0.12)); g.fillStyle = gr; g.fillRect(0, 0, TILE, TILE);
       for (let i = 0; i < 10; i++) { g.globalAlpha = 0.12; g.fillStyle = rnd() < 0.5 ? shade(t.body, 0.3) : t.dark; g.beginPath(); g.ellipse(rnd() * TILE, rnd() * TILE, 1.5 + rnd() * 3, 1 + rnd() * 2, rnd(), 0, Math.PI * 2); g.fill(); }
       g.globalAlpha = 0.25; g.strokeStyle = t.dark; g.lineWidth = 0.6; g.beginPath(); g.moveTo(0, 8 + rnd() * 2); g.lineTo(TILE, 8 + rnd() * 2); g.moveTo(4 + rnd() * 8, 0); g.lineTo(4 + rnd() * 8, 8); g.stroke(); g.globalAlpha = 1;
@@ -535,7 +542,8 @@ function makeTiles(T, S, painted) {
   };
   const top = (g, rnd) => {
     body(g, rnd);
-    if (painted) {
+    if (poly3) lowTrim(g, rnd, TILE, t.top);
+    else if (painted) {
       const gr = g.createLinearGradient(0, 0, 0, 6); gr.addColorStop(0, shade(t.top, 0.25)); gr.addColorStop(1, shade(t.top, -0.15)); g.fillStyle = gr; g.fillRect(0, 0, TILE, 4.5);
       g.fillStyle = shade(t.top, -0.1); for (let x = 0; x < TILE; x += 2) { g.beginPath(); g.moveTo(x, 4); g.quadraticCurveTo(x + 1, 6 + rnd() * 3, x + 2, 4); g.fill(); }
       g.strokeStyle = shade(t.top, 0.45); g.lineWidth = 0.6; g.beginPath(); g.moveTo(0, 0.4); g.lineTo(TILE, 0.4); g.stroke();
