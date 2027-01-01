@@ -4,6 +4,8 @@
 // Everything is drawn by code from a theme (colours and shapes) that each game passes in: no image files.
 // Drawing never changes the rules: it reads the world and keeps its own particles (Math.random is fine here).
 import { TILE, VIEW, SOLID } from "./action.js";
+import { createFx } from "./fx.js";
+import { drawFx } from "./fx-draw.js";
 
 export const LOOKS = { pixel: "Pixel", painted: "Painted" };
 const REDUCED = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -36,6 +38,9 @@ const FIGURES = {
   turret: { box: true, colors: { body: "#55606e", trim: "#e0a040" } },
 };
 
+const num = (c) => parseInt(c.slice(1), 16);
+let kit = null;   // one particle kit a visit, so a change of look keeps the level the phone was given
+
 export function createArt(look, theme = {}) {
   const T = { ...THEME, ...theme, tile: { ...THEME.tile, ...theme.tile }, hero: { ...THEME.hero, ...theme.hero }, figures: { ...FIGURES, ...theme.figures } };
   const painted = look === "painted", S = painted ? 2 : 1;
@@ -45,7 +50,8 @@ export function createArt(look, theme = {}) {
   ctx.imageSmoothingEnabled = painted;
   const sky = makeSky(T, S, painted), layers = T.layers.map((l, i) => makeLayer(l, i, T, S, painted));
   const tiles = makeTiles(T, S, painted);
-  const parts = [], trails = new WeakMap(), ghosts = [];
+  const trails = new WeakMap(), ghosts = [];
+  const fx = (kit ??= createFx({ w: VIEW.w, h: VIEW.h, reduced: REDUCED }));
   let flash = 0, frame = 0;
 
   // ---- particles from the world's events ----

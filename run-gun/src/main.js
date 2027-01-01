@@ -260,7 +260,7 @@ Object.defineProperty(window, "game", { value: Object.freeze({
   get camera() { return { x: r1(world.camera.x), y: r1(world.camera.y) }; },
   get stats() { return { ...world.stats }; }, get hurtLog() { return hurtLog.slice(-30); }, get moves() { return { ...moves }; },
   get map() { return LEVEL; }, get tile() { return TILE; },
-  get frames() { return host.frames; }, get steps() { return host.steps; }, get ready() { return host.ready; }, get particles() { return art.particles; },
+  get frames() { return host.frames; }, get steps() { return host.steps; }, get ready() { return host.ready; }, get particles() { return art.particles; }, get fx() { return art.fx; },
   get muted() { return sound.muted; }, get musicOff() { return sound.musicOff; }, get music() { return sound.musicInfo(); },
   get output() { return sound.output(); }, get sounds() { return sound.played; }, get soundLevels() { return sound.levels(); },
 }) });

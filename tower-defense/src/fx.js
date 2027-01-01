@@ -6,7 +6,7 @@ export const KIND = { spark: 0, dot: 1, smoke: 2, dust: 3, chunk: 4, confetti: 5
 export const ADDITIVE = [true, true, false, false, false, false, true, true];   // by kind: drawn with "lighter"
 const AMBIENT = 0, DECOR = 1, NEEDED = 2;                                       // who may be dropped first
 const MAX = CAPS.high, QUEUE = 512, COVER = 0.6;                                // particles cover 60% of the view at most
-const EVENTS = ["hit", "kill", "land", "boom", "pick", "flash", "ring", "confetti"];
+const EVENTS = ["hit", "kill", "land", "boom", "pick", "flash", "ring", "confetti", "clash", "crumble"];
 const PARTY = [0xff5d5d, 0xffd166, 0x5ee0a0, 0x5ab8ff, 0xc792ff, 0xffffff];
 const FALLS = [1, 0, 0, 0, 1, 0.5, 0, 0];                                       // gravity by kind
 const DRAG = [2, 3, 2.5, 4, 0.5, 1.5, 0, 0.2];
@@ -26,7 +26,7 @@ export function createFx({ w, h, up = false, seed = 1, level = new URLSearchPara
   const p = { x: F(), y: F(), vx: F(), vy: F(), life: F(), ttl: F(), size: F(), rot: F(), spin: F(),
     kind: new Uint8Array(MAX), pri: new Uint8Array(MAX), colour: new Uint32Array(MAX) };
   const fields = Object.values(p);
-  const q = { type: new Uint8Array(QUEUE), x: new Float32Array(QUEUE), y: new Float32Array(QUEUE), colour: new Uint32Array(QUEUE) };
+  const q = { type: new Uint8Array(QUEUE), x: new Float32Array(QUEUE), y: new Float32Array(QUEUE), colour: new Uint32Array(QUEUE), arg: new Float32Array(QUEUE) };
   let n = 0, queued = 0, dropped = 0, area = 0, due = 0, s = seed % 2147483647 || 1;
   const owed = { trail: 0, mote: 0 };
   const timer = { first: 0, firstFrames: 0, started: false, sum: 0, frames: 0 };
@@ -70,17 +70,19 @@ export function createFx({ w, h, up = false, seed = 1, level = new URLSearchPara
       add(kind, x, y, Math.cos(a) * v, Math.sin(a) * v, ttl * (0.75 + R() * 0.25), size, colour, pri);
     }
   }
-  function burst(type, x, y, c) {
+  function burst(type, x, y, c, arg = 0) {
     if (reduced) {   // one fading flash, and the win says so with a few still pieces
       if (type === "confetti") { for (let k = 0; k < 20; k++) add(KIND.confetti, R() * w, R() * h, 0, 0, 1.5, 5, PARTY[k % PARTY.length], DECOR); return; }
       add(KIND.dot, x, y, 0, 0, 0.3, 12, c, type === "hit" ? NEEDED : DECOR);
       return;
     }
     if (type === "hit") cone(6, KIND.spark, x, y, 0, 6.283, 70, 190, 0.25, 3, c, NEEDED);
-    else if (type === "pick") cone(8, KIND.dot, x, y, -1.571, 6.283, 30, 110, 0.35, 5, c, DECOR);
+    else if (type === "pick") cone(arg || 8, KIND.dot, x, y, -1.571, 6.283, 30, 110, 0.35, 5, c, DECOR);
+    else if (type === "clash") { cone(6, KIND.spark, x, y, 0, 6.283, 90, 220, 0.2, 3, c, NEEDED); add(KIND.ring, x, y, 0, 0, 0.18, 22, c, NEEDED); }
+    else if (type === "crumble") cone(6, KIND.chunk, x, y, -1.571, 2.4, 20, 70, 0.9, 4, c, DECOR);
     else if (type === "land") cone(4, KIND.dust, x, y, -1.571, 2.6, 20, 60, 0.35, 7, c, DECOR);
     else if (type === "kill") { cone(14, KIND.spark, x, y, -1.571, 6.283, 70, 230, 0.45, 3.5, c, DECOR); cone(6, KIND.smoke, x, y, -1.571, 1.4, 15, 45, 0.7, 11, 0x3a3440, DECOR); }
-    else if (type === "boom") { add(KIND.ring, x, y, 0, 0, 0.3, 48, c, NEEDED); cone(12, KIND.spark, x, y, -1.571, 6.283, 90, 260, 0.5, 4, c, DECOR); cone(8, KIND.smoke, x, y, -1.571, 2, 20, 60, 0.9, 13, 0x3a3440, DECOR); }
+    else if (type === "boom") { add(KIND.ring, x, y, 0, 0, 0.3, arg ? (arg * 2) / unit : 48, c, NEEDED); cone(12, KIND.spark, x, y, -1.571, 6.283, 90, 260, 0.5, 4, c, DECOR); cone(8, KIND.smoke, x, y, -1.571, 2, 20, 60, 0.9, 13, 0x3a3440, DECOR); }
     else if (type === "flash") add(KIND.dot, x, y, 0, 0, 0.12, 16, c, NEEDED);
     else if (type === "ring") add(KIND.ring, x, y, 0, 0, 0.35, 40, c, DECOR);
     else if (type === "confetti") for (let k = 0; k < 80; k++) cone(1, KIND.confetti, x, y, -1.571, 2.4, 80, 300, 1.5, 5, PARTY[k % PARTY.length], DECOR);
@@ -91,7 +93,7 @@ export function createFx({ w, h, up = false, seed = 1, level = new URLSearchPara
     let kills = 0, kx = 0, ky = 0;
     for (let i = 0; i < queued; i++) {
       if (EVENTS[q.type[i]] === "kill") { kills++; kx += q.x[i]; ky += q.y[i]; }
-      else burst(EVENTS[q.type[i]], q.x[i], q.y[i], q.colour[i]);
+      else burst(EVENTS[q.type[i]], q.x[i], q.y[i], q.colour[i], q.arg[i]);
     }
     const share = Math.floor(0.8 * cap), crowd = kills * 20 > share;
     if (crowd) add(KIND.ring, kx / kills, ky / kills, 0, 0, 0.35, 60, 0xfff1c0, NEEDED);
@@ -127,11 +129,12 @@ export function createFx({ w, h, up = false, seed = 1, level = new URLSearchPara
     p, unit, reduced,
     get count() { return n; }, get cap() { return cap; }, get level() { return name; },
     // Something happened at x, y. type is one of EVENTS; colour is 0xrrggbb. Drawn at the next update.
-    emit(type, x, y, colour = 0xffffff) {
+    // arg: the radius of a "boom", the number of pieces of a "pick".
+    emit(type, x, y, colour = 0xffffff, arg = 0) {
       const t = EVENTS.indexOf(type);
       if (t < 0) throw new Error(`fx: no effect "${type}"`);
       if (queued >= QUEUE) { dropped++; return; }
-      q.type[queued] = t; q.x[queued] = x; q.y[queued] = y; q.colour[queued] = colour; queued++;
+      q.type[queued] = t; q.x[queued] = x; q.y[queued] = y; q.colour[queued] = colour; q.arg[queued] = arg; queued++;
     },
     // A trail behind something that moves: 60 a second each, whatever the frame rate. Call it once a frame for every
     // moving thing; update() decides how many are due.
