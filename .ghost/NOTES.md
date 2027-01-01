@@ -14,10 +14,11 @@ A plan file lists every existing template, the missing 2D genres in build order,
 - Research 2D genres, particles and phone performance
 - Look at Comet Kit: all art looks (low poly, painted) and game types
 - Write the plan file
+- Re-read the plan and save it to the repo
 
 ## Left
 
-- Re-read the plan and save it to the repo (in progress: its work so far is in this save, not checked yet)
+- (none)
 
 ## Decisions
 
@@ -30,4 +31,4 @@ A plan file lists every existing template, the missing 2D genres in build order,
 
 - docs/TEMPLATES-PLAN.md
 
-<!-- Ghost Code wrote: 21b8f8,fee514,c058fd,3b88cb,ba7922,26c3ab,39acc0,28a7e9,cd10a9,badef6,888542,e1e997,6c303c,32a65f,9dcc0d,fd1dbd,1aae60,4ed845,52930a -->
+<!-- Ghost Code wrote: 21b8f8,fee514,c058fd,3b88cb,ba7922,26c3ab,39acc0,28a7e9,cd10a9,badef6,a13f55,888542,5883c9,6c303c,32a65f,9dcc0d,fd1dbd,1aae60,4ed845,52930a -->

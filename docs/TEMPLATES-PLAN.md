@@ -57,7 +57,7 @@ finish it. "Shows off" is the particle effect that genre is the best teacher for
 | Folder | Loop | Three mechanics | Shows off | Bot's trick |
 | --- | --- | --- | --- | --- |
 | `runner/` | tap to jump, distance is score | jump, speed-up, seeded obstacles | dust trail, speed lines | jump when the gap is in range |
-| `swarm/` | move, weapons fire by themselves, pick upgrades | auto-attack, XP gems, 3 upgrade picks | 200+ enemies dying at once: the cap test | circle away from the nearest pack |
+| `swarm/` | move, weapons fire by themselves, pick upgrades | auto-attack, XP gems, 3 upgrade picks | at most 200 enemies alive; all 200 dying at once is the crowd-rule test (4.4) | circle away from the nearest pack |
 | `shmup/` | dodge bullet patterns, shoot back | patterns as data, bomb, boss | bullets are a pool too; engine flame | stay in the widest gap |
 | `breaker/` | bounce the ball, clear the bricks | paddle, brick kinds, 3 power-ups | brick shatter, ball trail | follow the ball's landing x |
 
@@ -139,6 +139,7 @@ makes no garbage, which is what causes the small stutters on a phone. The update
   smoothstep `a² (3 - 2a)`.
 - **How many are alive:** a steady emitter holds `rate x ttl` particles. A trail at 60 a second living 0.4 s holds
   24. Every effect in a template is written down with this number, and the sum of the worst case must fit the cap.
+  Where full bursts cannot fit (a crowd dying in one frame), the crowd rule of 4.4 shrinks each burst until it does.
 - **Its own seeded random numbers** (the `rand(seed)` already in `action/src/art.js:10`), apart from the rules'
   seed, so a test can replay the same burst.
 
@@ -147,7 +148,7 @@ Per-effect budget (starting values; each template's table goes in its `PRODUCT.m
 | Effect | Count | Life | Alive at worst |
 | --- | --- | --- | --- |
 | hit spark | 6 | 0.25 s | 6 per hit |
-| kill burst | 14 sparks + 6 smoke | 0.45 s / 0.7 s | 20 per kill |
+| kill burst | 14 sparks + 6 smoke | 0.45 s / 0.7 s | 20 per kill; 1 to 4 per kill in a crowd (4.4) |
 | landing dust | 4 | 0.35 s | 4 |
 | trail (player, ball, bullet) | 60 a second | 0.4 s | 24 each |
 | ambient (motes, embers, rain) | 20 a second | 3 s | 60 |
@@ -159,8 +160,18 @@ Per-effect budget (starting values; each template's table goes in its `PRODUCT.m
   colour into a 32 x 32 canvas, then stamped with `drawImage`.
 - **Bright effects in one batch** with `globalCompositeOperation = "lighter"`, set once, not per particle.
 - **Draw by kind**, so the fill colour and blend mode change a few times a frame, not hundreds.
-- **Overdraw limit.** Particles may cover at most 60% of the view, summed. On the 480 x 272 view (130,560 pixels)
-  that is 512 particles of 12 x 12 pixels (73,728 pixels = 56%). So: size at most 16 px on the 1x view.
+- **Overdraw limit.** Particles may cover at most 60% of the view, summed: 78,336 of the 130,560 pixels of the
+  480 x 272 view. So the size limit depends on the cap, `side <= sqrt(78,336 / cap)`, rounded down:
+
+  | Level | Cap | Largest average side | All at that size cover |
+  | --- | --- | --- | --- |
+  | Low | 256 | 17 px | 73,984 px = 57% |
+  | Mid | 512 | 12 px | 73,728 px = 56% |
+  | High | 1024 | 8 px | 65,536 px = 50% |
+
+  One particle may be bigger (a blast ring) when the sum still fits: the kit keeps a running sum of `size x size`
+  and shrinks a new particle that would pass the limit. Sizes are in world units, so the 960 x 544 view draws them
+  at twice the pixels and the share of the view stays the same.
 - **In Phaser-drawn starters** (`phaser`, `platformer`, `tower-defense`, `match3`) there are two ways to show the
   kit: a second canvas on top of the game's, or Phaser's own particle emitter fed by the same events. Step 0.1
   starts by timing both under the slow-phone check and keeps the faster one. Not decided here because it was not
@@ -181,8 +192,23 @@ Per-effect budget (starting values; each template's table goes in its `PRODUCT.m
   until the next visit. Going up and down again is what makes a game stutter.
 - **Full pool:** ambient particles are dropped first, then decoration, and an effect the player needs to read (a
   warning flash, a hit) replaces the oldest ambient one. Nothing is ever added past the cap.
+- **The crowd rule** (many bursts asked for in one frame, as in `swarm/`). A full kill burst is 20 particles, so
+  200 kills at once would ask for 4,000: four times the largest cap. The kit therefore counts the bursts of a frame
+  first and gives each `n = clamp(floor(0.8 x cap / bursts), 1, 14)` sparks and no smoke. The other 20% of the pool
+  stays free for what the player must read (hits, warnings, the trail).
+
+  | Level | Cap | Share for the crowd (80%) | Each of 200 kills gets | Particles asked |
+  | --- | --- | --- | --- | --- |
+  | Low | 256 | 204 | 1 | 200 |
+  | Mid | 512 | 409 | 2 | 400 |
+  | High | 1024 | 819 | 4 | 800 |
+
+  These numbers are for a share that is empty. If part of it is in use, the last kills of the frame get no spark
+  and are counted in `dropped`; so every crowd also gets one ring for the whole group (1 particle), which shows
+  that they died. `swarm/` keeps at most 200 enemies alive, so 200 is its true worst case.
 - **Reduced motion:** counts cut to a quarter, no movement, no shake; a burst becomes one fading flash.
-- `window.game.fx = { alive, cap, level, dropped }`, read-only, so a check can see it. A new field, none renamed.
+- `window.game.fx = { alive, cap, level, dropped, area }`, read-only, so a check can see it (`area` is the summed
+  `size x size`). A new field, none renamed.
 
 ## 5. Phone rules (a 4 to 6 GB phone)
 
@@ -248,7 +274,7 @@ New, in new files:
 
 | Check | What it proves |
 | --- | --- |
-| `tests/fx.check.mjs` (no browser) | the pool never passes its cap (10,000 random bursts); swap-remove loses no live particle; the same seed gives the same particles; reduced motion cuts the count; no array is made after start-up |
+| `tests/fx.check.mjs` (no browser) | the pool never passes its cap (10,000 random bursts); swap-remove loses no live particle; the same seed gives the same particles; reduced motion cuts the count; no array is made after start-up; the summed area never passes 60% of the view at any level (4.3); 200 kill bursts in one frame fit inside 80% of the cap at every level (4.4) |
 | `tests/phone.check.mjs <folder>` | with the processor slowed 4x (`Emulation.setCPUThrottlingRate`) and a phone-sized screen, a minute of bot play: middle frame 16.7 ms or less, 95 of 100 under 33 ms, `game.fx.alive <= game.fx.cap` at every sample, and the level only ever went down |
 | the bot, with and without particles | same score and same end with `?fx=low` and `?fx=high`: particles never change the rules |
 
