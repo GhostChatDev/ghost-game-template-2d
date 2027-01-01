@@ -4,6 +4,8 @@
 //   painted  soft strokes with rim light, gradients and mist (2x)
 // Drawing never changes the rules: it reads the duel and keeps its own particles and blade trails.
 import { VIEW, FLOOR } from "./fight.js";
+import { createFx } from "./fx.js";
+import { drawFx } from "./fx-draw.js";
 
 export const LOOKS = { shadow: "Shadow", pixel: "Pixel", painted: "Painted" };
 const REDUCED = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -57,6 +59,9 @@ function joints(f, P) {
   return { hip, chest, neck, head, kF, fF, kB, fB, eF, hF, eB, hB, tip, guard };
 }
 
+const num = (c) => parseInt(c.slice(1), 16);
+let kit = null;   // one particle kit a visit, so a change of look keeps the level the phone was given
+
 export function createDraw(look, theme) {
   const smooth = look !== "pixel", S = smooth ? 2 : 1, shadow = look === "shadow", painted = look === "painted";
   const canvas = document.createElement("canvas");
@@ -64,22 +69,26 @@ export function createDraw(look, theme) {
   const ctx = canvas.getContext("2d");
   const T = theme[look];
   const bg = background();
-  const parts = [], trails = new Map(), cloth = new Map();
+  const trails = new Map(), cloth = new Map();
   let frame = 0, flash = 0;
+  const fx = (kit ??= createFx({ w: VIEW.w, h: VIEW.h, reduced: REDUCED }));
+  // The slash marks and parry stars are this game's own shapes: eight, made once and used again.
+  const marks = Array.from({ length: 8 }, () => ({ star: false, x: 0, y: 0, a: 0, t: 0 }));
+  let nextMark = 0;
+  const mark = (star, x, y, t) => Object.assign(marks[nextMark++ % marks.length], { star, x, y, a: Math.random() * Math.PI, t });
 
   // ---- particles from the duel's events ----
   const R = Math.random;
-  const add = (n, f) => { for (let i = 0; i < n && parts.length < 300; i++) parts.push(f(i)); };
   function react(events) {
     for (const e of events) {
-      const x = e.x, y = e.y, col = e.who === "you" ? T.rival : T.you;     // the sparks of a blow take the striker's colour
-      if (e.type === "hit") { add(e.move === "heavy" || e.move === "rising" ? 16 : 9, () => ({ k: "spark", x, y, vx: (R() - 0.5) * 320, vy: (R() - 0.7) * 260, t: 0.35, c: R() < 0.5 ? "#ffffff" : col })); parts.push({ k: "slashmark", x, y, a: R() * Math.PI, t: 0.18, c: col }); if (e.counter) parts.push({ k: "ring", x, y, r: 4, t: 0.3, c: "#ffd060" }); }
-      else if (e.type === "block") { add(6, () => ({ k: "spark", x: e.at, y, vx: (R() - 0.5) * 240, vy: (R() - 0.6) * 200, t: 0.2, c: "#cfe8ff" })); parts.push({ k: "ring", x: e.at, y, r: 3, t: 0.15, c: "#cfe8ff" }); }
-      else if (e.type === "parry") { add(14, () => ({ k: "spark", x: e.at, y, vx: (R() - 0.5) * 380, vy: (R() - 0.5) * 380, t: 0.3, c: "#ffe9a0" })); parts.push({ k: "star", x: e.at, y, t: 0.25 }); parts.push({ k: "ring", x: e.at, y, r: 6, t: 0.35, c: "#ffffff" }); }
-      else if (e.type === "guardbreak") { add(12, () => ({ k: "spark", x, y, vx: (R() - 0.5) * 300, vy: (R() - 0.8) * 260, t: 0.4, c: "#ffb060" })); parts.push({ k: "ring", x, y, r: 6, t: 0.3, c: "#ff8040" }); }
-      else if (e.type === "ko") { add(30, () => ({ k: "spark", x, y, vx: (R() - 0.5) * 520, vy: (R() - 0.7) * 420, t: 0.8, c: R() < 0.5 ? "#ffffff" : col })); flash = 0.12; }
-      else if (e.type === "land" || e.type === "dodge" || e.type === "jump") add(e.type === "land" && e.hard ? 8 : 4, (i) => ({ k: "dust", x: x + (i - 2) * 4, y: FLOOR - 1, vx: (i - 2) * 30, vy: -10 - R() * 20, t: 0.4, r: 2 + R() * 2 }));
-      else if (e.type === "evade") parts.push({ k: "ring", x, y, r: 10, t: 0.2, c: "#a0c8ff" });
+      const x = e.x, y = e.y, col = num(e.who === "you" ? T.rival : T.you);     // the sparks of a blow take the striker's colour
+      if (e.type === "hit") { fx.emit("hit", x, y, 0xffffff); fx.emit("hit", x, y, col); if (e.move === "heavy" || e.move === "rising") fx.emit("pick", x, y, col, 6); mark(false, x, y, 0.18); if (e.counter) fx.emit("ring", x, y, 0xffd060); }
+      else if (e.type === "block") fx.emit("clash", e.at, y, 0xcfe8ff);
+      else if (e.type === "parry") { fx.emit("clash", e.at, y, 0xffe9a0); fx.emit("hit", e.at, y, 0xffe9a0); fx.emit("ring", e.at, y, 0xffffff); mark(true, e.at, y, 0.25); }
+      else if (e.type === "guardbreak") { fx.emit("boom", x, y, 0xff8040, 22); }
+      else if (e.type === "ko") { fx.emit("kill", x, y, col); fx.emit("boom", x, y, 0xffffff, 30); flash = 0.12; }
+      else if (e.type === "land" || e.type === "dodge" || e.type === "jump") { fx.emit("land", x, FLOOR - 1, num(T.dust)); if (e.hard) fx.emit("land", x, FLOOR - 1, num(T.dust)); }
+      else if (e.type === "evade") fx.emit("ring", x, y, 0xa0c8ff);
     }
   }
 
@@ -238,17 +247,16 @@ export function createDraw(look, theme) {
     for (const f of [duel.b, duel.a]) if (f.state === "dodge" && !REDUCED) { ctx.globalAlpha = 0.25; fighter({ ...f, x: f.x - f.vx * 0.06 }, time, specs[f.id]); ctx.globalAlpha = 1; }
     fighter(duel.b, time, specs.rival);
     fighter(duel.a, time, specs.you);
-    // Particles.
-    for (const p of parts) {
+    // Particles: the shared kit; then this game's slash marks and parry stars.
+    fx.update(dt);
+    drawFx(ctx, fx, smooth);
+    for (const p of marks) {
+      if (p.t <= 0) continue;
       p.t -= dt;
-      if (p.k === "spark") { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 600 * dt; ctx.globalAlpha = Math.min(1, p.t * 4); limb([p.x, p.y], [p.x - p.vx * 0.02, p.y - p.vy * 0.02], smooth ? 1.4 : 1, p.c); }
-      else if (p.k === "dust") { p.x += p.vx * dt; p.y += p.vy * dt; disc(p.x, p.y, p.r, shadow ? "#2a1a24" : T.dust, Math.min(0.6, p.t * 2)); }
-      else if (p.k === "ring") { p.r += dt * 120; ctx.globalAlpha = Math.max(0, p.t * 3); ctx.strokeStyle = p.c; ctx.lineWidth = smooth ? 1.5 : 1; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.stroke(); }
-      else if (p.k === "star") { ctx.globalAlpha = Math.max(0, p.t * 4); const r = 14 * (1 - p.t * 2); ctx.fillStyle = "#ffffff"; ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * 0.3 : r; ctx.lineTo(p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr); } ctx.fill(); }
-      else if (p.k === "slashmark") { ctx.globalAlpha = Math.max(0, p.t * 5); limb([p.x - Math.cos(p.a) * 12, p.y - Math.sin(p.a) * 12], [p.x + Math.cos(p.a) * 12, p.y + Math.sin(p.a) * 12], smooth ? 2 : 1, "#ffffff"); }
+      if (p.star) { ctx.globalAlpha = Math.max(0, p.t * 4); const r = 14 * (1 - p.t * 2); ctx.fillStyle = "#ffffff"; ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * 0.3 : r; ctx.lineTo(p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr); } ctx.fill(); }
+      else { ctx.globalAlpha = Math.max(0, p.t * 5); limb([p.x - Math.cos(p.a) * 12, p.y - Math.sin(p.a) * 12], [p.x + Math.cos(p.a) * 12, p.y + Math.sin(p.a) * 12], smooth ? 2 : 1, "#ffffff"); }
       ctx.globalAlpha = 1;
     }
-    for (let i = parts.length - 1; i >= 0; i--) if (parts[i].t <= 0) parts.splice(i, 1);
     // Slow motion: the edges darken and the frame closes to a letterbox.
     ctx.setTransform(S, 0, 0, S, 0, 0);
     if (duel.slowmo > 0) {
@@ -258,5 +266,5 @@ export function createDraw(look, theme) {
     }
     if (flash > 0) { ctx.globalAlpha = REDUCED ? 0 : flash * 5; ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, VIEW.w, VIEW.h); ctx.globalAlpha = 1; flash -= dt; }
   }
-  return { look, canvas, react, draw, get particles() { return parts.length; } };
+  return { look, canvas, react, draw, get particles() { return fx.count; }, get fx() { return fx.state; } };
 }
