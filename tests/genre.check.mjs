@@ -724,11 +724,11 @@ if (GENRE === "fighter") {
       `knock-out by ${k.over}: slow motion ${k.slowmo} s, shake ${k.shake}; 0.3 s later slow motion ${k2.slowmo} s; 3 s later duel ${k3.stage} of ${k3.stages} against ${k3.rival.name} (${k3.foe.hp} life)`);
   }
 
-  // The looks: Shadow, Pixel and Painted from the same duel; the Look button cycles them and the choice is saved.
+  // The looks: Shadow, Pixel, Painted and Low poly from the same duel; the Look button cycles them and the choice is saved.
   {
     const { context, page } = await open(undefined, "?look=shadow");
     const shots = [], seen = [];
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 4; i++) {
       seen.push((await g(page)).look); shots.push(await page.locator("canvas").screenshot());
       await page.locator('button[data-action="look"]').first().click(); await page.waitForTimeout(300);
     }
@@ -736,8 +736,8 @@ if (GENRE === "fighter") {
     await page.goto(page.url().split("?")[0]); await page.waitForFunction(() => window.game?.ready);
     const kept = (await g(page)).look;
     await context.close();
-    const differ = !shots[0].equals(shots[1]) && !shots[1].equals(shots[2]) && !shots[0].equals(shots[2]);
-    record("looks: Shadow, Pixel and Painted, saved", seen.join(",") === "shadow,pixel,painted" && differ && kept === "pixel",
+    const differ = shots.every((a, i) => shots.every((b, j) => i === j || !a.equals(b)));
+    record("looks: Shadow, Pixel, Painted and Low poly, saved", seen.join(",") === "shadow,pixel,painted,lowpoly" && differ && kept === "pixel",
       `${seen.join(" -> ")} (each picture different: ${differ}); after a reload: ${kept}`);
   }
 

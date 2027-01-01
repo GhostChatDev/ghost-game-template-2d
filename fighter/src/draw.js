@@ -1,4 +1,5 @@
-// The pictures of Dusk Duel, drawn in code from the duel's state (no image files), in three looks from the same rules:
+// The pictures of Dusk Duel, drawn in code from the duel's state (no image files), in four looks from the same rules:
+//   lowpoly  every shape cut into flat triangles in three tones (src/art-lowpoly.js, 2x)
 //   shadow   ink-black silhouettes against a dusk sky, only the blades' trails and the sparks in colour (2x, smooth)
 //   pixel    a 480 x 272 canvas shown with hard pixels: limbs stamped square by square, a banded, dithered sky (1x)
 //   painted  soft strokes with rim light, gradients and mist (2x)
@@ -6,8 +7,9 @@
 import { VIEW, FLOOR } from "./fight.js";
 import { createFx } from "./fx.js";
 import { drawFx } from "./fx-draw.js";
+import { facetDisc, facetLine, lowSky, lowLayer, lowBlock, tri, tone } from "./art-lowpoly.js";
 
-export const LOOKS = { shadow: "Shadow", pixel: "Pixel", painted: "Painted" };
+export const LOOKS = { shadow: "Shadow", pixel: "Pixel", painted: "Painted", lowpoly: "Low poly" };
 const REDUCED = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const rand = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 const LIMB = { thigh: 13, shin: 13, torso: 17, upper: 10, lower: 10, blade: 24, head: 5.4 };
@@ -95,6 +97,7 @@ export function createDraw(look, theme) {
   // ---- helpers ----
   const px = (v) => (smooth ? v : Math.round(v));
   function limb(a, b, w, color) {
+    if (look === "lowpoly" && color[0] === "#") return facetLine(ctx, a[0], a[1], b[0], b[1], w, color);
     if (smooth) { ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); return; }
     // Pixel look: stamp a square brush along the segment.
     ctx.fillStyle = color;
@@ -103,7 +106,8 @@ export function createDraw(look, theme) {
   }
   function disc(x, y, r, color, alpha = 1) {
     ctx.globalAlpha = alpha; ctx.fillStyle = color;
-    if (smooth) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+    if (look === "lowpoly" && color[0] === "#") facetDisc(ctx, x, y, r, color);
+    else if (smooth) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
     else { const R2 = r * r; for (let dy = -Math.ceil(r); dy <= Math.ceil(r); dy++) { const w = Math.floor(Math.sqrt(Math.max(0, R2 - dy * dy))); ctx.fillRect(Math.round(x) - w, Math.round(y) + dy, w * 2 + 1, 1); } }
     ctx.globalAlpha = 1;
   }
@@ -114,6 +118,7 @@ export function createDraw(look, theme) {
     const g = c.getContext("2d"), rnd = rand(7);
     g.scale(S, S);
     const B = theme[look];
+    if (look === "lowpoly") { lowStage(g, B, rnd); return c; }
     // Sky: a smooth gradient, or bands with a checker dither between them.
     if (look === "pixel") {
       const bands = B.sky, bh = Math.ceil(FLOOR / bands.length);
@@ -150,6 +155,24 @@ export function createDraw(look, theme) {
     g.fillStyle = B.rail; g.fillRect(0, FLOOR - 22, VIEW.w, 3);
     for (let x = 6; x < VIEW.w; x += 52) { g.fillRect(x, FLOOR - 26, 6, 26); g.fillRect(x - 1, FLOOR - 28, 8, 3); }
     return c;
+  }
+
+  // The same bridge in flat triangles: faceted sky and sun, two ridges, the tower, pines, a deck of stone blocks.
+  function lowStage(g, B, rnd) {
+    const W = VIEW.w, H = VIEW.h;
+    lowSky(g, W, H, [B.sky[0], B.sky[1], B.sky.at(-1)], { x: 0.64, y: (FLOOR - 70) / H, r: 55, color: B.sun }, 1);
+    B.ridges.slice(0, 2).forEach((color, i) => lowLayer(g, { kind: i ? "hills" : "mountains", color, base: (FLOOR - 44 + i * 26) / H, height: (74 - i * 30) / H }, i + 3, W, H));
+    const tower = B.ridges[1];
+    g.fillStyle = tower; g.fillRect(84, FLOOR - 118, 12, 70);
+    tri(g, 78, FLOOR - 118, 90, FLOOR - 136, 90, FLOOR - 118, tone(tower, 1)); tri(g, 90, FLOOR - 136, 102, FLOOR - 118, 90, FLOOR - 118, tone(tower, -1));
+    for (let i = 0; i < 14; i++) {
+      const x = rnd() * W, h = 16 + rnd() * 18, y = FLOOR - 22 - rnd() * 10, color = B.ridges.at(-1);
+      tri(g, x - h * 0.3, y, x, y - h, x, y, tone(color, 1)); tri(g, x, y - h, x + h * 0.3, y, x, y, color);
+    }
+    for (let x = 0; x < W; x += H - FLOOR) { g.save(); g.translate(x, FLOOR); lowBlock(g, rnd, H - FLOOR, B.deck); g.restore(); }
+    g.fillStyle = tone(B.deckTop, 1); g.fillRect(0, FLOOR, W, 2);
+    g.fillStyle = B.rail; g.fillRect(0, FLOOR - 22, W, 3);
+    for (let x = 6; x < W; x += 52) { g.fillRect(x, FLOOR - 26, 6, 26); g.fillRect(x - 1, FLOOR - 28, 8, 3); }
   }
 
   // ---- one fighter ----
