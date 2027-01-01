@@ -95,13 +95,144 @@ finish it. "Shows off" is the particle effect that genre is the best teacher for
 ### Not planned, and why
 
 - **Online multiplayer:** needs a server; these templates are static pages. It belongs in another repository.
-- **City builder, stealth, pinball, sports, party games:** real genres, but each is a big build. Make them only when
+- **City builder, stealth, pinball, team sports, party games:** real genres, but each is a big build. Make them only when
   somebody asks for that game; `phaser/` or `littlejs/` is the start until then.
 - **Real 3D:** `ghost-game-template-3d-worlds`. Low poly here means the 2D look in section 6.
 
-**Honest advice:** 18 new folders is a lot to keep green (today 11). Every shared-file fix then touches 29 folders
-and CI runs 29 jobs. Build Wave 0 and Wave 1, use them for a few real games, then decide on the rest. A template
-nobody starts from is only upkeep.
+## 3A. The fast 50 (added on request)
+
+Fifty more game types, all fast: short rounds, a reward every few seconds, hits you can feel. They are grouped by
+the code they share, because that is what makes 50 possible: a group is one core plus one small `main.js` per
+game, the way the action pack already gives five games from one `src/action.js`. Each gets a bot, like the rest.
+
+The games named as references (Dust: An Elysian Tail, Dead Cells, Cuphead, Street Fighter, Tekken) are used for
+their **feel** only: how fast a hit lands, how a combo builds, how quickly you are back in play. No name,
+character, move list, level or art is copied: this repo's rule, and the reason each row is a genre, not a game.
+
+### A. On the action core (`src/action.js`, exists): side view, melee and shots
+
+| # | Folder | What you do | The hit (why it feels good) |
+| --- | --- | --- | --- |
+| 1 | `slash/` | ground and air combos, launch, juggle, dash through | the combo counter climbing, a rank letter, big numbers |
+| 2 | `bossrush/` | run and gun against 5 bosses, each in 3 phases | a phase breaking; the last hit in slow motion |
+| 3 | `sprint/` | rooms of 10 seconds: dash, wall jump, spikes | back in play 0.6 s after dying; beating your own time |
+| 4 | `onehit/` | one hit kills you and them | a whole room cleared in one clean chain |
+| 5 | `pit/` | a side-view arena, waves, weapon drops | a new weapon every wave; the wave-clear burst |
+| 6 | `grapple/` | hook, swing, let go at the right moment | keeping speed through a whole room |
+| 7 | `climb/` | climb a tower while the danger rises from below | the close escape; a new height record |
+| 8 | `well/` | fall down a shaft, shoot down, stomp | a stomp chain that never touches the floor |
+| 9 | `mech/` | a heavy walker: big guns and a heat gauge | venting heat at the last moment; huge blasts |
+| 10 | `ninja/` | every kill refills the dash: chain from enemy to enemy | ten kills without landing |
+
+### B. On the fighter core (`src/fight.js`, exists): duels
+
+| # | Folder | What you do | The hit |
+| --- | --- | --- | --- |
+| 11 | `versus/` | one on one: special moves from stick motions, a super meter | a full super landing; a comeback on low life |
+| 12 | `tag/` | two against two, swap partners in mid-combo | a swap that keeps the combo alive |
+| 13 | `juggle/` | four limb buttons, strings, launchers, wall hits | keeping a rival in the air |
+| 14 | `brawl/` | platforms, damage adds up, knock the rival off the stage | the launch off the screen |
+| 15 | `ladder/` | endless rivals, one life bar carried on | a streak number that keeps growing |
+| 16 | `blade/` | a weapon duel: one or two clean hits win | the single perfect cut |
+| 17 | `ringout/` | push the rival out of the ring, rounds of 10 seconds | a win in three seconds |
+| 18 | `boxer/` | read the tell, dodge, counter | the counter punch and the star stun |
+| 19 | `beltbrawl/` | walk a street with depth, fight crowds, grab, throw | throwing one enemy into three others |
+
+### C. Top-down arena (a new shared core, `src/arena.js`)
+
+| # | Folder | What you do | The hit |
+| --- | --- | --- | --- |
+| 20 | `twinstick/` | move with one stick, aim with the other, waves | a screen of enemies cleared by one bomb |
+| 21 | `roomshooter/` | clear rooms with guns, pick one boon of three | a boon that changes the whole run |
+| 22 | `bladedash/` | sword and dash, room after room | dashing through a line of enemies |
+| 23 | `tanks/` | shots bounce off walls | the kill from a two-wall bounce |
+| 24 | `lightline/` | your trail is a wall; make the others crash | the trap closing |
+| 25 | `rocks/` | a ship with drift; rocks split when hit | chain splits filling the screen with sparks |
+| 26 | `breach/` | one hit kills; plan a room, clear it in seconds, retry at once | the perfect room after ten tries |
+| 27 | `dodgeball/` | throw, catch, dodge, three a side | the catch that turns the round |
+| 28 | `holdout/` | guard the core, place turrets while the horde comes | the line holding with one life point left |
+
+### D. One screen, one idea (start from `phaser/` or `littlejs/`)
+
+| # | Folder | What you do | The hit |
+| --- | --- | --- | --- |
+| 29 | `flap/` | one tap to rise, fly through the gaps | one more gap than last time |
+| 30 | `stack/` | drop each block on the tower in time | the perfect drop and its ring |
+| 31 | `slice/` | swipe through what flies up, miss the bombs | three in one swipe; juice everywhere |
+| 32 | `rally/` | a fast paddle duel with power shots | the rally speeding up until someone breaks |
+| 33 | `bounce/` | jump ever higher from platform to platform | springs, and the height counter |
+| 34 | `dig/` | dig down fast; same colours fall and chain | a chain that digs twenty rows for you |
+| 35 | `bubble/` | aim, match three, drop what hangs below | a whole cluster falling at once |
+| 36 | `snake/` | a fast snake with a dash | the squeeze through your own tail |
+| 37 | `chase/` | clear a maze of dots while chasers hunt; turn the tables | the moment the hunted becomes the hunter |
+| 38 | `rows/` | shoot rows that come down faster and faster | the last fast one |
+| 39 | `ricochet/` | aim once, fifty balls bounce through the bricks | watching one good angle clear the board |
+
+### E. Speed and rhythm
+
+| # | Folder | What you do | The hit |
+| --- | --- | --- | --- |
+| 40 | `jetpack/` | hold to rise, let go to fall, at rising speed | near misses; the coin lines |
+| 41 | `skate/` | tricks in the air, grind rails, land clean | the multiplier, and losing it all on a bad landing |
+| 42 | `beatrun/` | a runner where every jump is on the beat of the `SONG` | the run and the music locking together |
+| 43 | `beatfight/` | a brawler where hits on the beat hit harder | the crowd of enemies falling in time |
+| 44 | `moto/` | lean a bike over hills, flip, retry at once | the clean landing after a double flip |
+| 45 | `lanes/` | weave through traffic seen from above | the near-miss bonus at top speed |
+| 46 | `kart/` | a top-down race with pick-ups to use on rivals | the pass on the last bend |
+
+### F. Fast puzzle and fast strategy
+
+| # | Folder | What you do | The hit |
+| --- | --- | --- | --- |
+| 47 | `panel/` | swap panels in a rising stack, set up chains | a chain of five you planned |
+| 48 | `pairs/` | drop coloured pairs, four join and pop, chains follow | the chain that runs by itself |
+| 49 | `typer/` | words come down; type them to shoot | clearing the screen at full typing speed |
+| 50 | `lanepush/` | send units down one lane in real time, break the enemy base | the push that breaks through |
+
+`beltbrawl/` (19) needs a depth lane the fighter core does not have, and `kart/` (46) reuses the racer of Wave 3:
+both come after what they build on.
+
+## 3B. What makes a fast game feel good (the numbers)
+
+The good feeling comes from three things a player can learn to trust: every press answers at once, every hit is
+shown, and a reward is never far away. Each is a number, so each can be checked.
+
+| Rule | Number |
+| --- | --- |
+| First reward after pressing Play | within 10 s; no text to read first |
+| Small reward (a kill, a pick-up, a combo step) | one every 2 to 5 s |
+| Big reward (a boss phase, a level-up, a new weapon) | one every 30 to 60 s |
+| One run | 3 to 5 minutes; a round of a duel 30 to 60 s |
+| Dying to playing again (inside a run) | 1.0 s at most; 0.6 s in `sprint/`, `breach/`, `moto/` |
+| Hit stop (the short freeze on a hit) | light 0.04 s, heavy 0.08 s, the killing blow 0.10 s |
+| Screen shake | one value that fades out in 0.2 to 0.4 s; never random jitter |
+| Hit flash | the target turns white for 2 frames; whole-screen flashes at most 3 a second |
+| Combo | stays alive 1.5 to 2 s after a hit; rank letters at 5, 10, 20 and 40 hits |
+| Combo sound | each step one semitone higher, up to 12, then it holds |
+| Score multiplier | x1, plus 0.1 a combo step, x5 at most |
+| Near miss (within 6 px of danger, unhurt) | a bonus and 0.15 s of slow motion |
+| Last enemy or boss blow | 0.3 to 0.5 s at quarter speed |
+| Input grace | a press is kept 0.10 to 0.15 s; a jump still works 0.08 to 0.12 s after a ledge |
+| An attack's frames at 60 a second | about 4 to start, 3 that hit, 8 to recover; a dash may cut the recovery |
+| A telegraphed enemy attack | a sign at least 0.25 s before it hits; no hit from nothing |
+
+- **One hit, six answers, in the same frame:** hit stop, knock-back, white flash, sparks (6, from the table in
+  4.2), shake, and a sound. Leaving one out is what makes a hit feel like paper.
+- **Hit stop, slow motion and knock-back are rules** (a frame counter in `step`), so the bot plays the same game.
+  Shake, flash, sparks and number pops are drawing only.
+- **Difficulty** goes up a small step every 20 to 30 s, and drops back a step after a death.
+- **Reduced motion:** no shake, no whole-screen flash, no slow motion; hit stop and sounds stay.
+- `window.game.feel = { rewards, combo, lastRewardAt }`, read-only, a new field, so the checks can time the rewards.
+
+**Honest limit.** No plan can promise that every gamer feels it: a fighting-game fan and a one-tap player want
+different things, which is why there are six groups. And the templates carry no tricks that only look like fun:
+no loot boxes, no fake countdowns, no "pay to go on". The hook is skill and clear feedback.
+
+**Honest advice:** 18 + 50 is 68 new folders, and today there are 11. Nobody keeps 79 games green: every
+shared-file fix would touch all of them and CI would run 79 jobs. So: build Wave 0 (the kit), then five fast ones
+that cover the references, `slash/`, `bossrush/`, `juggle/`, `twinstick/` and `onehit/`, and play them on a phone.
+After that, build a type when a real game needs it. Section 3A is a menu to pick from, not a promise of 50 folders.
+A template nobody starts from is only upkeep.
 
 ## 4. The particle kit (`src/fx.js`)
 
@@ -277,6 +408,7 @@ New, in new files:
 | `tests/fx.check.mjs` (no browser) | the pool never passes its cap (10,000 random bursts); swap-remove loses no live particle; the same seed gives the same particles; reduced motion cuts the count; no array is made after start-up; the summed area never passes 60% of the view at any level (4.3); 200 kill bursts in one frame fit inside 80% of the cap at every level (4.4) |
 | `tests/phone.check.mjs <folder>` | with the processor slowed 4x (`Emulation.setCPUThrottlingRate`) and a phone-sized screen, a minute of bot play: middle frame 16.7 ms or less, 95 of 100 under 33 ms, `game.fx.alive <= game.fx.cap` at every sample, and the level only ever went down |
 | the bot, with and without particles | same score and same end with `?fx=low` and `?fx=high`: particles never change the rules |
+| the feel checks, for every fast template (3B), inside its genre checks | in a bot run read from `game.feel`: the first reward within 10 s; the middle gap between rewards 5 s or less; dying to playing again 1.0 s or less; whole-screen flashes 3 a second at most; with reduced motion no shake and no flash |
 
 Each new genre also adds to its `ghost.json` a genre name, and its own genre checks: the three the skill guide
 lists for that genre (for a runner: no input ends in "over"; holding on survives longer than doing nothing; the
@@ -310,4 +442,7 @@ One template per pull request. Each file under 250 lines, one job each (`main.js
 - Phaser 4's own particle emitter and LittleJS's: not read, the web search limit was reached. Step 0.1 times them.
 - `phone.check.mjs` numbers (16.7 ms, 33 ms) are targets. If today's starters miss them, the starters get fixed
   first; the targets change only with a written reason.
-- The 18 game ideas are outlines. Each needs its own one-page brief before code.
+- The 68 game ideas (18 in section 3, 50 in 3A) are outlines. Each needs its own one-page brief before code.
+- The feel numbers of 3B are starting values from common practice in action games, not measured on players. Each
+  fast template tunes them by play and writes its final numbers in its own `FEEL.json`.
+- Whether a game feels good. A check can time a reward; only a person playing can say it is fun.

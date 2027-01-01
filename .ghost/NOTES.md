@@ -6,7 +6,7 @@ It says how the task stood when this was saved, before the checks of that save r
 
 ## Goal
 
-A plan file lists every existing template, the missing 2D genres in build order, the particle and phone-performance rules with numbers, and the checks each new template must pass
+The plan file lists every existing template, the 18 first genres plus 50 fast game types grouped by the code they share, feel rules with numbers, the particle and phone rules with numbers, and the checks each new template must pass
 
 ## Done
 
@@ -18,7 +18,8 @@ A plan file lists every existing template, the missing 2D genres in build order,
 
 ## Left
 
-- (none)
+- Add 50 fast game types and the feel rules to the plan (in progress: its work so far is in this save, not checked yet)
+- Re-read, save and check
 
 ## Decisions
 
@@ -31,4 +32,4 @@ A plan file lists every existing template, the missing 2D genres in build order,
 
 - docs/TEMPLATES-PLAN.md
 
-<!-- Ghost Code wrote: 21b8f8,fee514,c058fd,3b88cb,ba7922,26c3ab,39acc0,28a7e9,cd10a9,badef6,a13f55,888542,5883c9,6c303c,32a65f,9dcc0d,fd1dbd,1aae60,4ed845,52930a -->
+<!-- Ghost Code wrote: 21b8f8,fee514,c058fd,3b88cb,3b95d3,26c3ab,39acc0,28a7e9,cd10a9,badef6,a13f55,888542,2abf33,07c6fb,6c303c,32a65f,9dcc0d,fd1dbd,1aae60,4ed845,52930a -->
