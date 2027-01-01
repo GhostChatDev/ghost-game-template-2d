@@ -6,6 +6,8 @@ import {
 } from "littlejsengine";
 import { createLoop, mulberry32, ROUND } from "./loop.js";
 import { createSound } from "./sound.js";
+import { createFx } from "./fx.js";
+import { drawFx } from "./fx-littlejs.js";
 
 // ---- tuning ----
 const ARENA = vec2(16, 9);
@@ -32,7 +34,8 @@ const sound = createSound({ saveKey: "meteor-dodge-sound-v1", music: SONG, effec
   win: [, , 523, .02, .2, .4, 1, 1.5, , , 262, .1, .1],
 } });
 
-let rng, score, lives, meteors, spawnIn, timeLeft, ship, safe, frames = 0, ready = false;
+const fx = createFx({ w: ARENA.x, h: ARENA.y, up: true, reduced: REDUCED_MOTION });   // particles: drawing only, never the rules
+let rng, score, lives, meteors, spawnIn, timeLeft, ship, safe, frames = 0, ready = false, clock = 0;
 const hud = (id, text) => { const el = document.getElementById(id); if (el.textContent !== text) el.textContent = text; };
 
 const loop = createLoop({
@@ -69,17 +72,18 @@ function step(dt) {
   for (let i = meteors.length - 1; i >= 0; i--) {   // backwards: removing one never skips the next
     const m = meteors[i];
     m.y -= m.v * dt;
-    if (m.y < -m.r) { meteors.splice(i, 1); continue; }
+    if (m.y < -m.r) { meteors.splice(i, 1); fx.emit("land", m.x, 0.1, 0x8a6a5a); continue; }
     if (!safe && Math.hypot(m.x - ship.x, m.y - ship.y) < m.r + SHIP.r * 0.8) {
       meteors.splice(i, 1);
       safe = INVULNERABLE_S;
+      fx.emit("boom", ship.x, ship.y, 0xff9a4a);
       if (--lives <= 0) { sound.play("over"); return loop.end(score, "Hit!", `You lasted ${score} s.`); }
       sound.play("hit");
     }
   }
   timeLeft = Math.max(0, timeLeft - dt);
   score = Math.floor(ROUND_S - timeLeft);
-  if (timeLeft === 0) { sound.play("win"); loop.end(score, "You made it", `${ROUND_S} s without losing every life.`); }
+  if (timeLeft === 0) { sound.play("win"); fx.emit("confetti", ARENA.x / 2, ARENA.y / 2); loop.end(score, "You made it", `${ROUND_S} s without losing every life.`); }
 }
 
 function gameUpdate() {
@@ -92,6 +96,15 @@ function gameUpdatePost() {
   hud("score", `Score: ${score ?? 0}`);
   hud("lives", `Lives: ${lives ?? LIVES} · Time: ${Math.ceil(timeLeft ?? ROUND_S)}`);
   hud("best", `Best: ${loop.best}`);
+  // Particles move by real time, once a drawn frame.
+  const now = performance.now(), dt = clock ? Math.min((now - clock) / 1000, 0.25) : 0;
+  clock = now;
+  if (loop.screen === "playing") {
+    for (const m of meteors || []) fx.trail(m.x, m.y + m.r * 0.7, 0xc0603a);
+    fx.trail(ship.x, ship.y - SHIP.r, 0x4fb3ff);
+    fx.ambient(0x6f86b8, dt);
+  }
+  fx.update(loop.screen === "paused" ? 0 : dt);
   frames++;
   ready = true;
 }
@@ -102,6 +115,7 @@ function gameRender() {
     const blink = safe && !REDUCED_MOTION && Math.floor(safe * 10) % 2;
     if (!blink) drawCircle(ship, SHIP.r * 2, rgb(0.31, 0.7, 1));
   }
+  drawFx(fx);
 }
 
 setShowSplashScreen(false);
@@ -117,7 +131,7 @@ Object.defineProperty(window, "game", { value: Object.freeze({
   get player() { return ship ? { x: +ship.x.toFixed(3), y: +ship.y.toFixed(3) } : null; }, get meteors() { return meteors?.length ?? 0; },
   get meteorList() { return (meteors ?? []).map((m) => ({ x: +m.x.toFixed(2), y: +m.y.toFixed(2), r: +m.r.toFixed(2), v: +m.v.toFixed(2) })); },
   get arena() { return { w: ARENA.x, h: ARENA.y }; },
-  get frames() { return frames; }, get ready() { return ready; },
+  get frames() { return frames; }, get ready() { return ready; }, get fx() { return fx.state; },
   get muted() { return sound.muted; }, get musicOff() { return sound.musicOff; }, get music() { return sound.musicInfo(); },
   get output() { return sound.output(); }, get sounds() { return sound.played; }, get soundLevels() { return sound.levels(); },
 }) });

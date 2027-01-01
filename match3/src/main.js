@@ -5,6 +5,8 @@ import * as Phaser from "phaser";
 import { createLoop, mulberry32, ROUND } from "./loop.js";
 import { createSound } from "./sound.js";
 import { createInput } from "./input.js";
+import { createFx } from "./fx.js";
+import { createFxLayer } from "./fx-phaser.js";
 
 // ---- tuning ----
 const N = 8, TYPES = 6, CELL = 64, VIEW = { w: N * CELL, h: N * CELL };
@@ -34,6 +36,7 @@ const sound = createSound({ saveKey: "gem-swap-sound-v1", music: SONG, effects: 
   over: [, , 400, .04, .3, .5, 1, .5, -3, , , , , , , , .1],
 } });
 const input = createInput();
+const fx = createFx({ w: VIEW.w, h: VIEW.h, reduced: matchMedia("(prefers-reduced-motion: reduce)").matches });   // drawing only
 let taps = [];                          // taps and swipes since the last step
 
 let rng, board, drop, flash, cursor, selected, busy, phase, pending, combo, score, timeLeft, stats;
@@ -47,6 +50,7 @@ const loop = createLoop({
     board = freshBoard(); drop = grid(() => N); flash = [];
     cursor = { c: 3, r: 3 }; selected = null; busy = 0; phase = "idle"; pending = null; combo = 0; score = 0; timeLeft = ROUND_S;
     stats = { swaps: 0, invalid: 0, cleared: 0, bestCombo: 0, shuffles: 0 };
+    fx.clear();
     sound.play("start");
   },
 });
@@ -136,7 +140,8 @@ function resolve() {
   combo++; stats.bestCombo = Math.max(stats.bestCombo, combo); stats.cleared += hit.size;
   score += hit.size * POINTS * combo;
   sound.play(combo > 1 ? "chain" : "clear");
-  for (const k of hit) { const r = Math.floor(k / N), c = k % N; flash.push({ c, r, t: board[r][c], life: CLEAR_T }); board[r][c] = -1; }
+  for (const k of hit) { const r = Math.floor(k / N), c = k % N; flash.push({ c, r, t: board[r][c], life: CLEAR_T }); fx.emit("pick", (c + 0.5) * CELL, (r + 0.5) * CELL, LOOK[board[r][c]].color); board[r][c] = -1; }
+  if (combo > 2) fx.emit("confetti", VIEW.w / 2, VIEW.h / 2);
   for (let c = 0; c < N; c++) {
     let write = N - 1;
     for (let r = N - 1; r >= 0; r--) if (board[r][c] >= 0) {
@@ -178,6 +183,7 @@ class Play extends Phaser.Scene {
       if (inside(to)) { taps.push({ from: d.from, to }); d.swiped = true; }
     });
     this.input.on("pointerup", () => { if (this.down && !this.down.swiped && loop.screen === "playing") taps.push({ from: this.down.from }); this.down = null; });
+    this.sparkles = createFxLayer(this, fx);
     this.acc = 0;
   }
   update() {
@@ -189,6 +195,9 @@ class Play extends Phaser.Scene {
       this.acc += dt;
       while (this.acc >= STEP && loop.screen === "playing") { globalThis.ghostBot?.(); step(STEP); this.acc -= STEP; } // ghostBot: the test bot, if attached
     } else { this.acc = 0; taps = []; }
+    if (loop.screen === "playing") fx.ambient(0x8899cc, dt);
+    fx.update(loop.screen === "paused" ? 0 : dt);
+    this.sparkles.draw();
     const g = this.layer.clear();
     if (board) {
       const anim = phase === "back" || (phase === "clear" && combo === 0) ? busy / SWAP_T : 0; // a swap slides in
@@ -227,7 +236,7 @@ Object.defineProperty(window, "game", { value: Object.freeze({
   get board() { return board ? board.map((row) => row.join("")) : null; }, get size() { return N; },
   get idle() { return phase === "idle"; }, get combo() { return combo ?? 0; },
   get hint() { return board && phase === "idle" ? findMove(board) : null; }, get stats() { return { ...(stats ?? {}) }; },
-  get frames() { return frames; }, get ready() { return ready; },
+  get frames() { return frames; }, get ready() { return ready; }, get fx() { return fx.state; },
   get muted() { return sound.muted; }, get musicOff() { return sound.musicOff; }, get music() { return sound.musicInfo(); },
   get output() { return sound.output(); }, get sounds() { return sound.played; }, get soundLevels() { return sound.levels(); },
 }) });

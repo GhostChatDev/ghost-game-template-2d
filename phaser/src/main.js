@@ -4,6 +4,8 @@ import * as Phaser from "phaser";
 import { createLoop, mulberry32, ROUND } from "./loop.js";
 import { createSound } from "./sound.js";
 import { createInput } from "./input.js";
+import { createFx } from "./fx.js";
+import { createFxLayer } from "./fx-phaser.js";
 
 // ---- tuning ----
 const W = 540, H = 960;               // the game's own size; Phaser scales it to fit the window
@@ -31,6 +33,7 @@ const sound = createSound({ saveKey: "coin-catch-sound-v1", music: SONG, effects
 } });
 
 const input = createInput();
+const fx = createFx({ w: W, h: H, reduced: REDUCED_MOTION });   // particles: drawing only, never the rules
 let stats = { caught: 0, missed: 0 };
 let rng, score, lives, coins, spawnIn, elapsed, timeLeft, basketX, targetX, frames = 0, ready = false;
 const held = { left: false, right: false };
@@ -45,6 +48,7 @@ const loop = createLoop({
     basketX = W / 2; targetX = null; stats = { caught: 0, missed: 0 };
     for (const c of coins || []) c.shape.destroy();
     coins = [];
+    fx.clear();
     sound.play("start");
   },
   onEnd() { sound.play("over"); },
@@ -73,9 +77,15 @@ function step(dt, scene) {
     if (caught || c.y - COIN_R > H) {
       c.shape.destroy();
       coins.splice(i, 1);
-      if (caught) { score++; stats.caught++; sound.play("coin"); }
-      else if (stats.missed++, --lives <= 0) return loop.end(score, "Game over", `You caught ${score}.`);
-      else sound.play("miss");
+      if (caught) {
+        score++; stats.caught++; sound.play("coin");
+        fx.emit("pick", c.x, BASKET.y - BASKET.h / 2, 0xffd166);
+        if (score % 10 === 0) fx.emit("confetti", basketX, BASKET.y - 40);
+        continue;
+      }
+      fx.emit("boom", c.x, H - 20, 0xff5d5d);
+      if (stats.missed++, --lives <= 0) return loop.end(score, "Game over", `You caught ${score}.`);
+      sound.play("miss");
     }
   }
   if (timeLeft !== null) {
@@ -93,6 +103,7 @@ class Play extends Phaser.Scene {
     const aim = (p) => { if (loop.screen === "playing") targetX = p.worldX; };
     this.input.on("pointerdown", aim);
     this.input.on("pointermove", (p) => { if (p.isDown) aim(p); });
+    this.sparkles = createFxLayer(this, fx);
     this.acc = 0;
   }
   update() {
@@ -109,6 +120,12 @@ class Play extends Phaser.Scene {
       this.basket.x = basketX;
       if (!REDUCED_MOTION) this.basket.y = BASKET.y + Math.sin(elapsed * 10) * (held.left || held.right ? 2 : 0);
     } else this.acc = 0;
+    if (loop.screen === "playing") {
+      for (const c of coins) fx.trail(c.x, c.y - COIN_R / 2, 0xf2b705);
+      fx.ambient(0x6f86b8, dt);
+    }
+    fx.update(loop.screen === "paused" ? 0 : dt);
+    this.sparkles.draw();
     hud("score", `Score: ${score ?? 0}`);
     hud("lives", timeLeft !== null && timeLeft !== undefined ? `Lives: ${lives ?? LIVES} · Time: ${Math.ceil(timeLeft)}` : `Lives: ${lives ?? LIVES}`);
     hud("best", `Best: ${loop.best}`);
@@ -133,7 +150,7 @@ Object.defineProperty(window, "game", { value: Object.freeze({
   get lives() { return lives ?? LIVES; }, get timeLeft() { return timeLeft ?? null; }, get level() { return 1; },
   get player() { return { x: basketX ?? W / 2, y: BASKET.y }; }, get coins() { return coins?.length ?? 0; },
   get coinList() { return (coins ?? []).map((c) => ({ x: Math.round(c.x), y: Math.round(c.y) })); }, get stats() { return { ...stats }; },
-  get frames() { return frames; }, get ready() { return ready; }, get size() { return { w: W, h: H }; },
+  get frames() { return frames; }, get ready() { return ready; }, get size() { return { w: W, h: H }; }, get fx() { return fx.state; },
   get muted() { return sound.muted; }, get musicOff() { return sound.musicOff; }, get music() { return sound.musicInfo(); },
   get output() { return sound.output(); }, get sounds() { return sound.played; }, get soundLevels() { return sound.levels(); },
 }) });

@@ -4,6 +4,8 @@ import * as Phaser from "phaser";
 import { createLoop, ROUND } from "./loop.js";
 import { createSound } from "./sound.js";
 import { createInput } from "./input.js";
+import { createFx } from "./fx.js";
+import { createFxLayer } from "./fx-phaser.js";
 import { TILE, MAP, WAVES, wave } from "./map.js";
 
 // ---- tuning ----
@@ -47,6 +49,7 @@ const sound = createSound({ saveKey: "bridge-keep-sound-v1", music: SONG, effect
   over: [, , 400, .04, .3, .5, 1, .5, -3, , , , , , , , .1],
 } });
 const input = createInput();
+const fx = createFx({ w: VIEW.w, h: VIEW.h, reduced: matchMedia("(prefers-reduced-motion: reduce)").matches });   // drawing only
 let taps = [];                          // tiles tapped or clicked since the last step
 
 let paid, towers, enemies, shots, gold, lives, score, waveNo, toSpawn, spawnIn, nextWaveIn, cursor, timeLeft, speed, won, stats, nextId;
@@ -59,6 +62,7 @@ const loop = createLoop({
     towers = []; enemies = []; shots = []; gold = START_GOLD; lives = LIVES; score = 0; waveNo = 0; toSpawn = 0; spawnIn = 0;
     paid = true; nextWaveIn = FIRST_WAVE_IN; cursor = { c: Math.floor(COLS / 2), r: Math.floor(ROWS / 2) }; timeLeft = ROUND; won = false;
     stats = { kills: 0, leaks: 0, built: 0, upgraded: 0, spent: 0 }; nextId = 1;
+    fx.clear();
     sound.play("start");
   },
 });
@@ -68,13 +72,14 @@ const end = (title, text, fx) => { sound.play(fx); loop.end(score, title, text);
 function buildAt(c, r) {
   const t = towers.find((k) => k.c === c && k.r === r);
   if (t) {
-    if (t.level < TOWER.maxLevel && gold >= TOWER.upgrade) { gold -= TOWER.upgrade; t.level++; stats.upgraded++; stats.spent += TOWER.upgrade; sound.play("build"); }
+    if (t.level < TOWER.maxLevel && gold >= TOWER.upgrade) { gold -= TOWER.upgrade; t.level++; stats.upgraded++; stats.spent += TOWER.upgrade; sound.play("build"); fx.emit("pick", centre(t).x, centre(t).y, 0xffd166); }
     return;
   }
   if (at(c, r) !== "." || gold < TOWER.cost) return;
   gold -= TOWER.cost; stats.built++; stats.spent += TOWER.cost;
   towers.push({ c, r, level: 1, cool: 0 });
   sound.play("build");
+  fx.emit("land", centre({ c, r }).x, centre({ c, r }).y + 18, 0xd8cbb8);
 }
 
 function step(dt) {
@@ -91,7 +96,7 @@ function step(dt) {
   // Waves: a break, then a wave spawns one enemy at a time; the next break starts when the field is clear.
   if (toSpawn === 0 && enemies.length === 0) {
     if (!paid) { paid = true; gold += WAVE_GOLD; score += 50; }   // a wave cleared
-    if (waveNo === WAVES) { won = true; score += lives * 20; return end("The keep holds", `All ${WAVES} waves. Score ${score}.`, "win"); }
+    if (waveNo === WAVES) { won = true; score += lives * 20; fx.emit("confetti", VIEW.w / 2, VIEW.h / 2); return end("The keep holds", `All ${WAVES} waves. Score ${score}.`, "win"); }
     nextWaveIn -= dt;
     if (nextWaveIn <= 0) { waveNo++; toSpawn = wave(waveNo).count; spawnIn = 0; paid = false; sound.play("wave"); }
   }
@@ -107,6 +112,7 @@ function step(dt) {
     e.d += e.speed * dt;
     if (e.d >= PATH.length - 1) {
       enemies.splice(i, 1); stats.leaks++; sound.play("leak");
+      fx.emit("boom", centre(PATH[PATH.length - 1]).x, centre(PATH[PATH.length - 1]).y, 0xff5d5d);
       if (--lives <= 0) return end("The gate fell", `You held ${waveNo - 1} of ${WAVES} waves. Score ${score}.`, "over");
     }
   }
@@ -121,7 +127,9 @@ function step(dt) {
     if (!target) continue;
     t.cool = TOWER.every;
     target.hp -= TOWER.damage[t.level - 1];
-    shots.push({ from: tc, to: posOf(target), life: 0.08 });
+    const hitAt = posOf(target);
+    shots.push({ from: tc, to: hitAt, life: 0.08 });
+    fx.emit(target.hp <= 0 ? "kill" : "hit", hitAt.x, hitAt.y, 0xfff3b0);
     if (target.hp <= 0) { enemies.splice(enemies.indexOf(target), 1); gold += KILL_GOLD; score += 10; stats.kills++; sound.play("pop"); }
     else sound.play("shot");
   }
@@ -147,6 +155,7 @@ class Play extends Phaser.Scene {
       if (ch === "E") { g.fillStyle(0x6b4f3a).fillRect(x + 8, y + 4, TILE - 16, TILE - 8); g.fillStyle(0x3a2a1f).fillRect(x + 20, y + 24, TILE - 40, TILE - 28); }
     }));
     this.layer = this.add.graphics();
+    this.sparkles = createFxLayer(this, fx);
     this.input.on("pointerdown", (p) => {
       if (loop.screen !== "playing") return;
       const c = Math.floor(p.worldX / TILE), r = Math.floor(p.worldY / TILE);
@@ -182,6 +191,9 @@ class Play extends Phaser.Scene {
       }
       for (const s of shots) g.lineStyle(3, 0xfff3b0, 1).lineBetween(s.from.x, s.from.y, s.to.x, s.to.y);
     }
+    if (loop.screen === "playing") fx.ambient(0xfff3b0, dt);
+    fx.update(loop.screen === "paused" ? 0 : dt);
+    this.sparkles.draw();
     hud("score", `Score: ${score ?? 0}`);
     const waveText = !towers ? `Wave 0/${WAVES}` : toSpawn === 0 && enemies.length === 0 && waveNo < WAVES ? `Wave ${waveNo + 1} in ${Math.ceil(nextWaveIn)}` : `Wave ${waveNo}/${WAVES}`;
     hud("lives", `Lives: ${lives ?? LIVES} · Gold: ${gold ?? START_GOLD} · ${waveText}${speed === 3 ? " · 3x" : ""}${timeLeft != null ? ` · Time: ${Math.ceil(timeLeft)}` : ""}`);
@@ -207,7 +219,7 @@ Object.defineProperty(window, "game", { value: Object.freeze({
   get enemies() { return (enemies ?? []).map((e) => ({ d: +e.d.toFixed(2), hp: e.hp })); },
   get towers() { return (towers ?? []).map((t) => ({ c: t.c, r: t.r, level: t.level })); },
   get path() { return PATH; }, get map() { return MAP; }, get tower() { return TOWER; }, get stats() { return { ...(stats ?? {}) }; },
-  get frames() { return frames; }, get ready() { return ready; },
+  get frames() { return frames; }, get ready() { return ready; }, get fx() { return fx.state; },
   get muted() { return sound.muted; }, get musicOff() { return sound.musicOff; }, get music() { return sound.musicInfo(); },
   get output() { return sound.output(); }, get sounds() { return sound.played; }, get soundLevels() { return sound.levels(); },
 }) });
