@@ -324,7 +324,7 @@ const loop = createLoop({
   saveKey: `${SLUG}-save-v1`,
   onScreen: (s) => { sound.scene(s); document.body.classList.toggle("playing", s === "playing"); if (s !== "playing") showPick(null); },
   onStart() {
-    input.reset();
+    input.reset(); art.clear();   // the last run's particles do not show in the next
     seed = nextSeed(); floor = 1; carried = null; boons = {}; taken = []; kills = 0; gold = 0;
     score = 0; lives = 1; timeLeft = ROUND_S; won = false; picking = null; hurtLog = []; moves = {};
     buildFloor(); showPick(null);

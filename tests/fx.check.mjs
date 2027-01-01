@@ -123,6 +123,14 @@ for (const [level, each] of [["low", 1], ["mid", 2], ["high", 4]]) {
   record("fixed storage", Object.values(fx.p).every((a, i) => a === before[i] && a.length === CAPS.high) && bigger === 0, `same arrays, ${bigger} drawn past their counted size`);
 }
 
+// Asking how a particle looks makes no new object: it is asked for every particle in every frame.
+{
+  const fx = make("high");
+  fx.emit("kill", 10, 10); fx.update(1 / 60);
+  const a = look(fx, 0), b = look(fx, 1);
+  record("look() reuses one object", a === b, a === b ? "one object for all particles" : "a new object for each particle");
+}
+
 // The kit, its drawers and the Low poly shapes are copies, one in each folder that uses them: all the same.
 {
   const root = new URL("../", import.meta.url);

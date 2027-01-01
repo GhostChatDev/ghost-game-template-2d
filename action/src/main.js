@@ -93,7 +93,7 @@ const loop = createLoop({
   saveKey: `${SLUG}-save-v1`,
   onScreen: (s) => { sound.scene(s); document.body.classList.toggle("playing", s === "playing"); },
   onStart() {
-    input.reset();
+    input.reset(); art.clear();   // the last run's particles do not show in the next
     world = createWorld({ rows: LEVEL, moves: MOVES, kinds: KINDS, seed: 7 });
     score = 0; lives = LIVES; timeLeft = ROUND_S; won = false; respawnT = 0; bossLocked = false; rank = ""; hurtLog = []; moves = {};
     checkpoint = feetOf(world.lv.find("P")[0]);

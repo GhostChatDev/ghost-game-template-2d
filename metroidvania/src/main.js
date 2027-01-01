@@ -120,7 +120,7 @@ const loop = createLoop({
   saveKey: `${SLUG}-save-v1`,
   onScreen: (s) => { sound.scene(s); document.body.classList.toggle("playing", s === "playing"); },
   onStart() {
-    input.reset();
+    input.reset(); art.clear();   // the last run's particles do not show in the next
     world = newWorld();
     score = 0; lives = LIVES; timeLeft = ROUND_S; won = false; respawnT = 0; relic = false; keyFound = false; hurtLog = []; moves = {};
     sound.play("start");

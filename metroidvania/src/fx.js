@@ -171,10 +171,13 @@ export function createFx({ w, h, up = false, seed = 1, level = new URLSearchPara
 }
 
 // How particle i looks now: age 1 is new, 0 is gone. Alpha is age squared; the size follows a smooth step.
+// It is the same object every time (read it before asking about the next particle): a frame makes nothing new.
+const LOOK = { alpha: 0, size: 0 };
 export function look(fx, i) {
   const a = fx.p.life[i] / fx.p.ttl[i], k = fx.p.kind[i], smooth = a * a * (3 - 2 * a);
   const grows = k === KIND.ring ? 1 - a * a : k === KIND.smoke ? 1 - 0.4 * a : null;
   const alpha = k === KIND.confetti ? Math.min(1, a * 3) : k === KIND.mote ? 0.6 * Math.sin(Math.PI * a) : k === KIND.smoke || k === KIND.dust ? 0.7 * a : a * a;
   const size = grows ?? (k === KIND.confetti || k === KIND.mote ? 1 : 0.35 + 0.65 * smooth);
-  return { alpha: Math.max(0, Math.min(1, alpha)), size: fx.p.size[i] * size };
+  LOOK.alpha = Math.max(0, Math.min(1, alpha)); LOOK.size = fx.p.size[i] * size;
+  return LOOK;
 }

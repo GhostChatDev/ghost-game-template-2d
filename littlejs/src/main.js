@@ -45,6 +45,7 @@ const loop = createLoop({
     rng = mulberry32(1);
     score = 0; lives = LIVES; meteors = []; spawnIn = 0.5; timeLeft = ROUND_S; safe = 0;
     ship = vec2(ARENA.x / 2, 1.2);
+    fx.clear();
     sound.play("start");
   },
 });

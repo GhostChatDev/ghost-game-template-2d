@@ -435,7 +435,7 @@ export function createArt(look, theme = {}) {
     ctx.globalAlpha = 1;
   }
   const finish = painted ? makeFinish(T, canvas.width, canvas.height) : null;
-  return { look, canvas, scale: S, draw, react, theme: T, get particles() { return fx.count; }, get fx() { return fx.state; } };
+  return { look, canvas, scale: S, draw, react, theme: T, get particles() { return fx.count; }, get fx() { return fx.state; }, clear() { fx.clear(); ghosts.length = 0; flash = 0; } };
 }
 
 // ---- pre-rendered pieces (made once per look) ---------------------------------------------------------------------
