@@ -4,7 +4,7 @@ import { createFx, startLevel, CAPS, KIND, look } from "../phaser/src/fx.js";
 
 let failed = 0;
 const record = (name, ok, say) => { if (!ok) failed++; console.log(`${ok ? "PASS" : "FAIL"}: ${name}: ${say}`); };
-const W = 480, H = 272, LIMIT = 0.6 * W * H, TYPES = ["hit", "kill", "land", "boom", "pick", "flash", "ring", "confetti"];
+const W = 480, H = 272, LIMIT = 0.6 * W * H, TYPES = ["hit", "kill", "land", "boom", "pick", "flash", "ring", "confetti", "clash", "crumble"];
 const make = (level, more = {}) => createFx({ w: W, h: H, level, ...more });
 const summed = (fx) => { let a = 0; for (let i = 0; i < fx.count; i++) a += fx.p.size[i] ** 2; return a; };
 

@@ -6,32 +6,56 @@ It says how the task stood when this was saved, before the checks of that save r
 
 ## Goal
 
-The plan file lists every existing template, the 18 first genres plus 50 fast game types grouped by the code they share, feel rules with numbers, the particle and phone rules with numbers, and the checks each new template must pass
+fx.js kit with its own passing test; all 11 starters draw particles from it and expose game.fx; no splice-based particles left; Low poly look works on the action pack and fighter; phone.check.mjs runs on the starters; every existing check passes; CI runs the two new checks and only changed folders (
 
 ## Done
 
-- Read the repo: templates, tools, tests, rules
-- Research 2D genres, particles and phone performance
-- Look at Comet Kit: all art looks (low poly, painted) and game types
-- Write the plan file
-- Re-read the plan and save it to the repo
-- Add 50 fast game types and the feel rules to the plan
-- Re-read, save and check
+- Particle kit and its test
+- Particles in the 5 starters that have none
 
 ## Left
 
-- (none)
+- Move the action pack and fighter onto the kit (in progress: its work so far is in this save, not checked yet)
+- Low poly look
+- Slow-phone check
+- Checks workflow (needs your tap) and final run
 
 ## Decisions
 
-- "Math coding skills" means the Ghost Game Skills studio plus the math already in your repo
-- New templates follow the repo's own rules (Phaser or LittleJS, no build step, bot + checks per game)
-- Plan only in this round: no template code yet, you asked to plan first
-- The plan is saved as one file in the repo (docs/TEMPLATES-PLAN.md) on a draft branch
+- Gate: this is the template shelf, not one game, so there is no GAME.md; proof is the repo's own checks and screenshots
+- Low poly goes to the six games that already have a Look button
+- No new games yet: they start in the next wave
+- The two protected check files are changed last and wait for your Approve tap
 
 ## Files touched
 
+- action/src/art.js
+- action/src/fx-draw.js
+- action/src/fx.js
+- action/src/main.js
+- cinematic/src/art.js
+- cinematic/src/fx-draw.js
+- cinematic/src/fx.js
+- cinematic/src/main.js
 - docs/TEMPLATES-PLAN.md
 - docs/bench/particles.mjs
+- littlejs/src/fx.js
+- match3/src/fx.js
+- metroidvania/src/art.js
+- metroidvania/src/fx-draw.js
+- metroidvania/src/fx.js
+- metroidvania/src/main.js
+- phaser/src/fx.js
+- platformer/src/fx.js
+- roguelite/src/art.js
+- roguelite/src/fx-draw.js
+- roguelite/src/fx.js
+- roguelite/src/main.js
+- run-gun/src/art.js
+- run-gun/src/fx-draw.js
+- run-gun/src/fx.js
+- run-gun/src/main.js
+- tests/fx.check.mjs
+- tower-defense/src/fx.js
 
-<!-- Ghost Code wrote: 21b8f8,fee514,c058fd,3b88cb,3b95d3,26c3ab,39acc0,28a7e9,cd10a9,badef6,a13f55,d1423d,07c6fb,888542,5883c9,6c303c,32a65f,9dcc0d,fd1dbd,1aae60,4ed845,52930a,56bf29 -->
+<!-- Ghost Code wrote: 21b8f8,fee514,c058fd,3b88cb,3c6913,26c3ab,ea7595,5c50bc,888542,8daeed,066c76,e5e215,7554d9,6c303c,7b2494,0f827d,2a1c7c,840ff3,4ed845,1ef1b3,76e244,4b062c,6b7a46,85898a,615c10,3c01f2,fa4c33,52930a,56bf29,ed174e,a74b31,55a7ee,d2a3a7,2f87a3,9a8ff1,373d13,0193b7,6558d5,e4260c,2766da,677f69,900996,0ef726,952aec,b8bcc2,2108eb,27932a -->
