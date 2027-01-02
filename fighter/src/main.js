@@ -176,7 +176,7 @@ function draw(dt) {
   $("combo").hidden = !combo;
   if (combo) hud("combo", `${a.combo} hits`);
 }
-const host = createHost({ getArt: () => art, step, draw, playing: () => loop.screen === "playing", playerX: () => duel.a.x / VIEW.w });
+const host = createHost({ getArt: () => art, step, draw, playing: () => loop.screen === "playing", playerX: () => art.screenX(duel.a.x) });
 
 function showLook() { for (const btn of document.querySelectorAll('button[data-action="look"]')) btn.textContent = `Look: ${LOOKS[look]}`; }
 document.addEventListener("click", (e) => {
@@ -200,7 +200,7 @@ Object.defineProperty(window, "game", { value: Object.freeze({
   get beaten() { return beaten.map((b) => ({ ...b })); }, get tries() { return tries; }, get log() { return log.slice(); },
   get answers() { const out = { ...answers }; for (const [k, v] of Object.entries(aiMem.stats?.answers ?? {})) out[k] = (out[k] ?? 0) + v; return out; },
   get rules() { return JSON.parse(JSON.stringify(MOVES)); }, get view() { return { ...VIEW }; },
-  get frames() { return host.frames; }, get steps() { return host.steps; }, get ready() { return host.ready; }, get particles() { return art.particles; }, get fx() { return art.fx; }, get monks() { return art.monks; },
+  get frames() { return host.frames; }, get steps() { return host.steps; }, get ready() { return host.ready; }, get particles() { return art.particles; }, get fx() { return art.fx; }, get monks() { return art.monks; }, get zoom() { return art.zoom; },
   get muted() { return sound.muted; }, get musicOff() { return sound.musicOff; }, get music() { return sound.musicInfo(); },
   get output() { return sound.output(); }, get sounds() { return sound.played; }, get soundLevels() { return sound.levels(); },
 }) });

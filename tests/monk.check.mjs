@@ -4,7 +4,8 @@
 import { readFile, stat } from "node:fs/promises";
 import { start, press, runBot, g } from "./lib.mjs";
 import { monkFrame } from "../fighter/src/art-monk.js";
-import { MOVES } from "../fighter/src/fight.js";
+import { MOVES, VIEW } from "../fighter/src/fight.js";
+import { camera } from "../fighter/src/draw.js";
 
 let failed = 0;
 const record = (name, ok, say) => { if (!ok) failed++; console.log(`${ok ? "PASS" : "FAIL"}: ${name}: ${say}`); };
@@ -20,6 +21,16 @@ const missing = [...wanted].filter((n) => !data.frames.includes(n));
 record("every move has a picture", !missing.length && data.hands.length === data.frames.length, missing.length ? `missing ${missing.join(", ")}` : `${wanted.size} pictures used, ${data.frames.length} in a sheet`);
 const sizes = await Promise.all(["you", "hood", "knot", "brim"].map(async (n) => (await stat(`fighter/art/monk-${n}.webp`)).size));
 record("sheets are small", sizes.every((s) => s <= 110 * 1024), sizes.map((s) => `${Math.round(s / 1024)} KB`).join(", "));
+
+// The camera: close up in a clinch, both fighters on screen at any distance, never past the stage.
+{
+  let bad = 0, near = camera(230, 250).zoom, far = camera(28, 452).zoom;
+  for (let a = 28; a <= 452; a += 4) for (let b = 28; b <= 452; b += 4) {
+    const c = camera(a, b), left = c.x - VIEW.w / 2 / c.zoom, right = c.x + VIEW.w / 2 / c.zoom;
+    if (left < -0.01 || right > VIEW.w + 0.01 || Math.min(a, b) - 20 < left || Math.max(a, b) + 20 > right) bad++;
+  }
+  record("the camera comes close and keeps both fighters", near >= 1.6 && far === 1 && !bad, `zoom ${near.toFixed(2)} close, ${far.toFixed(2)} far apart, ${bad} places with a fighter cut off`);
+}
 
 const site = await start("fighter");
 try {

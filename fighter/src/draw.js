@@ -30,6 +30,14 @@ const SWINGS = {
 const mix = (a, b, k) => { const o = { ...a }; for (const key in b) o[key] = (a[key] ?? STANCE[key]) + (b[key] - (a[key] ?? STANCE[key])) * k; return o; };
 const ease = (k) => k * k * (3 - 2 * k);
 
+// The camera: close when the fighters are close, back to the whole stage when they part, never past the stage's edges.
+// The floor stays on the same line of the screen. zoom 1 is the whole view.
+export const CLOSE = 1.65, ROOM = 130;
+export function camera(ax, bx) {
+  const zoom = Math.max(1, Math.min(CLOSE, VIEW.w / (Math.abs(ax - bx) + ROOM))), half = VIEW.w / 2 / zoom;
+  return { zoom, x: Math.max(half, Math.min(VIEW.w - half, (ax + bx) / 2)) };
+}
+
 export function pose(f, time) {
   let P = { ...STANCE };
   const s = f.state, t = f.t;
@@ -269,16 +277,26 @@ export function createDraw(look, theme) {
     limb([J.hF[0] - (J.tip[0] - J.hF[0]) * 0.12, J.hF[1] - (J.tip[1] - J.hF[1]) * 0.12], J.guard, smooth ? 2.4 : 2, shadow ? T.ink : spec.hilt);
   }
 
+  // Pixel art would shimmer at an uneven size, and reduced motion asks for a still view: both keep the whole stage.
+  const still = look === "pixel" || REDUCED;
+  let cam = null;   // null: jump straight to the fighters on the next frame
   // ---- one frame ----
   function draw(duel, extra = {}) {
     frame++;
     const dt = extra.dt ?? 1 / 60, specs = extra.specs, time = duel.time;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = smooth;
+    const want = still ? { zoom: 1, x: VIEW.w / 2 } : camera(duel.a.x, duel.b.x);
+    const ease = cam ? 1 - Math.exp(-7 * dt) : 1;
+    cam = cam ? { zoom: cam.zoom + (want.zoom - cam.zoom) * ease, x: cam.x + (want.x - cam.x) * ease } : want;
+    // The eased view may lag; it still never shows past the stage.
+    const z = cam.zoom, cx = Math.max(VIEW.w / 2 / z, Math.min(VIEW.w - VIEW.w / 2 / z, cam.x));
+    const ox = VIEW.w / 2 - cx * z, oy = FLOOR * (1 - z);
+    ctx.setTransform(z, 0, 0, z, Math.round(ox * S), Math.round(oy * S));
     ctx.drawImage(bg, 0, 0);
     let sx = 0, sy = 0;
     if (duel.shake > 0 && !REDUCED) { sx = (R() - 0.5) * duel.shake * 8; sy = (R() - 0.5) * duel.shake * 6; }
-    ctx.setTransform(S, 0, 0, S, Math.round(sx * S), Math.round(sy * S));
+    ctx.setTransform(S * z, 0, 0, S * z, Math.round((ox + sx) * S), Math.round((oy + sy) * S));
     // Trails under the fighters: ribbons from hilt to tip that fade in a moment.
     for (const [f, tr] of trails) {
       for (const p of tr) p.t -= dt;
@@ -316,5 +334,8 @@ export function createDraw(look, theme) {
     if (flash > 0) { ctx.globalAlpha = REDUCED ? 0 : flash * 5; ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, VIEW.w, VIEW.h); ctx.globalAlpha = 1; flash -= dt; }
   }
   return { look, canvas, react, draw, get particles() { return fx.count; }, get fx() { return fx.state; }, get monks() { return monks.count; },
-    clear() { fx.clear(); for (const m of marks) m.t = 0; trails.clear(); cloth.clear(); flash = 0; } };
+    get zoom() { return cam?.zoom ?? 1; },
+    // Where a stage x is on the screen, 0..1: touch steering pulls the fighter toward the finger.
+    screenX(x) { const z = cam?.zoom ?? 1, cx = Math.max(VIEW.w / 2 / z, Math.min(VIEW.w - VIEW.w / 2 / z, cam?.x ?? VIEW.w / 2)); return ((x - cx) * z + VIEW.w / 2) / VIEW.w; },
+    clear() { cam = null; fx.clear(); for (const m of marks) m.t = 0; trails.clear(); cloth.clear(); flash = 0; } };
 }
