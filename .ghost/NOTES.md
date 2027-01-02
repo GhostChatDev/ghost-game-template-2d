@@ -6,29 +6,24 @@ It says how the task stood when this was saved, before the checks of that save r
 
 ## Goal
 
-fx.js kit with its own passing test; all 11 starters draw particles from it and expose game.fx; no splice-based particles left; Low poly look works on the action pack and fighter; phone.check.mjs runs on the starters; every existing check passes; CI runs the two new checks and only changed folders (
+Fighter shows the painted monk by default with his moves; sheets are small enough for phones; the drawn figure still works if a sheet is missing; all fighter checks pass
 
 ## Done
 
-- Particle kit and its test
-- Particles in the 5 starters that have none
-- Move the action pack and fighter onto the kit
-- Low poly look (5 action games)
-- Slow-phone check
-- Checks workflow (needs your tap) and final run
-- Fix: no new objects per particle, and a new round starts clean
-- Low poly for the fighter (4th look)
+- (nothing was ticked off yet when this was saved)
 
 ## Left
 
-- Fighter bodies like your art references; show picture for your yes (in progress: its work so far is in this save, not checked yet)
+- Paint the fighter with your maker (in progress: its work so far is in this save, not checked yet)
+- Pose him for every duel move and render picture sheets
+- Put him in the fighter template
+- Check, look and save
 
 ## Decisions
 
-- Gate: this is the template shelf, not one game, so there is no GAME.md; proof is the repo's own checks and screenshots
-- Low poly goes to the six games that already have a Look button
-- No new games yet: they start in the next wave
-- The two protected check files are changed last and wait for your Approve tap
+- He keeps a sword, because the template's rules are a sword duel
+- Rivals are the same body in other colours; only finished pictures go into the project, never your private maker
+- Your 'that model' means the monk fighter; the template is the sword duel in fighter/
 
 ## Files touched
 
@@ -45,6 +40,10 @@ fx.js kit with its own passing test; all 11 starters draw particles from it and 
 - cinematic/src/main.js
 - docs/TEMPLATES-PLAN.md
 - docs/bench/particles.mjs
+- fighter/art/monk-brim.webp
+- fighter/art/monk-hood.webp
+- fighter/art/monk-knot.webp
+- fighter/art/monk-you.webp
 - fighter/src/art-figure.js
 - fighter/src/art-lowpoly.js
 - fighter/src/draw.js
@@ -82,4 +81,4 @@ fx.js kit with its own passing test; all 11 starters draw particles from it and 
 - tower-defense/src/fx-phaser.js
 - tower-defense/src/fx.js
 
-<!-- Ghost Code wrote: 21b8f8,fee514,c058fd,3b88cb,3c6913,26c3ab,ea7595,5c50bc,a09af5,b86232,e5e215,7554d9,20c49c,f95d2c,888542,3fbcb2,6c303c,7b2494,0f827d,2a1c7c,840ff3,4ed845,35f004,6a6a14,1ef1b3,76e244,4b062c,6b7a46,b8606e,85898a,615c10,3c01f2,fa4c33,52930a,56bf29,85ef03,a625f2,e23330,f4ea31,82650c,a90419,ed174e,48f35a,126fff,a74b31,04c4c5,55a7ee,d2a3a7,2f87a3,9a8ff1,2a95e2,373d13,e06880,0193b7,ba0341,6558d5,e4260c,2766da,677f69,61c39e,900996,0ef726,952aec,b8bcc2,2108eb,f91159,a70e34,fdd653,708a1b,e162be,27932a -->
+<!-- Ghost Code wrote: 21b8f8,fee514,c058fd,3b88cb,6837f5,26c3ab,191bb3,888542,8d2315,7d125f,132535,756663,6c303c,7795bc,814f8e,30e1a4,4ed845,35f004,6a6a14,1ef1b3,76e244,4b062c,6b7a46,b8606e,85898a,615c10,3c01f2,fa4c33,52930a,56bf29,93af01,c00e4f,9ba69a,9393d2,85ef03,a625f2,e23330,f4ea31,82650c,a90419,ed174e,48f35a,126fff,a74b31,04c4c5,55a7ee,d2a3a7,2f87a3,9a8ff1,2a95e2,373d13,e06880,0193b7,ba0341,6558d5,e4260c,2766da,677f69,61c39e,900996,0ef726,952aec,b8bcc2,2108eb,f91159,a70e34,fdd653,708a1b,e162be,27932a -->
