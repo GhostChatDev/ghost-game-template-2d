@@ -28,9 +28,11 @@ try {
   const w = await g(first.page);
   record("a new visitor gets the monk", w.look === "lowpoly" && w.monks === 4 && !first.errors.length, `look ${w.look}, ${w.monks} sheets, errors: ${first.errors.join("; ") || "none"}`);
   await press(first.page, "Play");
-  await runBot(first.page, "fighter", 8).catch(() => {});
-  await first.page.waitForTimeout(3000);
-  record("he fights without errors", !first.errors.length, first.errors.slice(0, 3).join("; ") || "none");
+  // runBot hands back the bot's own error. A score proves that blows landed: an idle duel scores nothing.
+  const botError = await runBot(first.page, "fighter", 8);
+  const { score } = await g(first.page);
+  record("he fights without errors", !botError && score > 0 && !first.errors.length,
+    `score ${score}, bot: ${botError || "no error"}, page: ${first.errors.slice(0, 3).join("; ") || "no errors"}`);
   await first.context.close();
 
   const bare = await site.open();
