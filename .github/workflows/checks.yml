@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        starter: [phaser, littlejs, platformer, tower-defense, match3, action, run-gun, metroidvania, roguelite, cinematic, fighter]
+        starter: [phaser, littlejs, platformer, tower-defense, match3, action, run-gun, metroidvania, roguelite, cinematic, fighter, slash]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -6,29 +6,25 @@ It says how the task stood when this was saved, before the checks of that save r
 
 ## Goal
 
-fx.js kit with its own passing test; all 11 starters draw particles from it and expose game.fx; no splice-based particles left; Low poly look works on the action pack and fighter; phone.check.mjs runs on the starters; every existing check passes; CI runs the two new checks and only changed folders (
+slash/ opens and plays with the monk, by keys and touch; cuts and dash-cuts throw particles; a bot plays it; the same checks as the other starters pass; it is on the front page and in the automatic checks
 
 ## Done
 
-- Particle kit and its test
-- Particles in the 5 starters that have none
-- Move the action pack and fighter onto the kit
-- Low poly look (5 action games)
-- Slow-phone check
-- Checks workflow (needs your tap) and final run
-- Fix: no new objects per particle, and a new round starts clean
-- Low poly for the fighter (4th look)
+- Read what a starter needs
+- Write the slash rules, drawing and page
+- Test player and checks
+- Look at it, fix, save
+- Add to front page and automatic checks (your tap)
 
 ## Left
 
-- Fighter bodies like your art references; show picture for your yes (in progress: its work so far is in this save, not checked yet)
+- (none)
 
 ## Decisions
 
-- Gate: this is the template shelf, not one game, so there is no GAME.md; proof is the repo's own checks and screenshots
-- Low poly goes to the six games that already have a Look button
-- No new games yet: they start in the next wave
-- The two protected check files are changed last and wait for your Approve tap
+- It reuses the monk pictures already made for the duel
+- Nothing is tried on a real phone by me
+- One arena: foes run in from both sides, you cut and dash through them
 
 ## Files touched
 
@@ -45,11 +41,17 @@ fx.js kit with its own passing test; all 11 starters draw particles from it and 
 - cinematic/src/main.js
 - docs/TEMPLATES-PLAN.md
 - docs/bench/particles.mjs
+- fighter/art/monk-brim.webp
+- fighter/art/monk-hood.webp
+- fighter/art/monk-knot.webp
+- fighter/art/monk-you.webp
 - fighter/src/art-figure.js
 - fighter/src/art-lowpoly.js
 - fighter/src/draw.js
 - fighter/src/fx.js
 - fighter/src/main.js
+- ghost-checks.json
+- ghost-scratch/slash-shot.mjs
 - index.html
 - littlejs/src/fx.js
 - littlejs/src/main.js
@@ -74,12 +76,24 @@ fx.js kit with its own passing test; all 11 starters draw particles from it and 
 - run-gun/src/fx-draw.js
 - run-gun/src/fx.js
 - run-gun/src/main.js
+- slash/art/monk-brim.webp
+- slash/art/monk-hood.webp
+- slash/art/monk-you.webp
+- slash/icons/icon-192.png
+- slash/icons/icon-512.png
 - tests/fx.check.mjs
 - tests/genre.check.mjs
+- tests/monk.check.mjs
 - tests/phone.check.mjs
 - tools/changed.mjs
 - tools/new-game.mjs
 - tower-defense/src/fx-phaser.js
 - tower-defense/src/fx.js
 
-<!-- Ghost Code wrote: 21b8f8,fee514,c058fd,3b88cb,3c6913,26c3ab,ea7595,5c50bc,a09af5,b86232,e5e215,7554d9,20c49c,f95d2c,888542,3fbcb2,6c303c,7b2494,0f827d,2a1c7c,840ff3,4ed845,35f004,6a6a14,1ef1b3,76e244,4b062c,6b7a46,b8606e,85898a,615c10,3c01f2,fa4c33,52930a,56bf29,85ef03,a625f2,e23330,f4ea31,82650c,a90419,ed174e,48f35a,126fff,a74b31,04c4c5,55a7ee,d2a3a7,2f87a3,9a8ff1,2a95e2,373d13,e06880,0193b7,ba0341,6558d5,e4260c,2766da,677f69,61c39e,900996,0ef726,952aec,b8bcc2,2108eb,f91159,a70e34,fdd653,708a1b,e162be,27932a -->
+## Lessons
+
+Tasks: 1 · task 3e1b9a69
+
+- [guess] The checks failed with "Error" and went green after a change in fighter/art/monk-you.webp, fighter/art/monk-hood.webp, fighter/art/monk-knot.webp, fighter/art/monk-brim.webp. | id=42ef0f24 | kind=fix | cmd=github-checks | sig=4d808adb | files=fighter/art/monk-you.webp,fighter/art/monk-hood.webp,fighter/art/monk-knot.webp,fighter/art/monk-brim.webp | made=1 | used=1
+
+<!-- Ghost Code wrote: 21b8f8,fee514,c058fd,3b88cb,01be6b,26c3ab,851f09,b9b8f2,5f9198,6b442b,e31a6e,888542,5883c9,6c303c,43726f,e0a8ad,b203a8,4ed845,35f004,6a6a14,1ef1b3,76e244,4b062c,6b7a46,b8606e,85898a,615c10,3c01f2,fa4c33,52930a,56bf29,93af01,c00e4f,9ba69a,9393d2,85ef03,a625f2,e23330,f4ea31,82650c,c8c73a,357878,a90419,ed174e,48f35a,126fff,a74b31,04c4c5,55a7ee,d2a3a7,2f87a3,9a8ff1,2a95e2,373d13,e06880,0193b7,ba0341,6558d5,e4260c,2766da,677f69,61c39e,900996,0ef726,952aec,b8bcc2,d54871,1c3118,f39a1e,3db5df,8bdf4a,2108eb,f91159,2e4264,a70e34,fdd653,708a1b,e162be,27932a,8cb100,960ff6,be3594 -->

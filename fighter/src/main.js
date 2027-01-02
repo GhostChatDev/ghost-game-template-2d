@@ -25,7 +25,7 @@ const SCORE = { damage: 10, combo: 25, counter: 150, parry: 100, evade: 50, duel
 const SLUG = "dusk-duel", SETTINGS = `${SLUG}-settings-v1`;
 const query = new URLSearchParams(location.search);
 const saved = (() => { try { return JSON.parse(localStorage.getItem(SETTINGS) || "{}") ?? {}; } catch { return {}; } })();
-let look = LOOKS[query.get("look")] ? query.get("look") : LOOKS[saved.look] ? saved.look : "shadow";
+let look = LOOKS[query.get("look")] ? query.get("look") : LOOKS[saved.look] ? saved.look : "lowpoly";
 const THEME = {
   shadow: { sky: ["#2a0f3a", "#6a1f4a", "#c8442a", "#ffb05a"], sun: "#ffe6b0", sunGlow: "rgba(255,190,110,0.55)", cloud: "#5a1a3a", ridges: ["#3a1430", "#1e0a1c", "#0c0510"],
     mist: "#ffb070", deck: "#050308", deckTop: "#050308", deckLine: "#050308", rail: "#050308", ink: "#050308", you: "#bff8ff", rival: "#ff6a4a", line: "#050308", rim: "#ffd0a0", dust: "#2a1a24" },
@@ -176,7 +176,7 @@ function draw(dt) {
   $("combo").hidden = !combo;
   if (combo) hud("combo", `${a.combo} hits`);
 }
-const host = createHost({ getArt: () => art, step, draw, playing: () => loop.screen === "playing", playerX: () => duel.a.x / VIEW.w });
+const host = createHost({ getArt: () => art, step, draw, playing: () => loop.screen === "playing", playerX: () => art.screenX(duel.a.x) });
 
 function showLook() { for (const btn of document.querySelectorAll('button[data-action="look"]')) btn.textContent = `Look: ${LOOKS[look]}`; }
 document.addEventListener("click", (e) => {
@@ -200,7 +200,7 @@ Object.defineProperty(window, "game", { value: Object.freeze({
   get beaten() { return beaten.map((b) => ({ ...b })); }, get tries() { return tries; }, get log() { return log.slice(); },
   get answers() { const out = { ...answers }; for (const [k, v] of Object.entries(aiMem.stats?.answers ?? {})) out[k] = (out[k] ?? 0) + v; return out; },
   get rules() { return JSON.parse(JSON.stringify(MOVES)); }, get view() { return { ...VIEW }; },
-  get frames() { return host.frames; }, get steps() { return host.steps; }, get ready() { return host.ready; }, get particles() { return art.particles; }, get fx() { return art.fx; },
+  get frames() { return host.frames; }, get steps() { return host.steps; }, get ready() { return host.ready; }, get particles() { return art.particles; }, get fx() { return art.fx; }, get monks() { return art.monks; }, get zoom() { return art.zoom; },
   get muted() { return sound.muted; }, get musicOff() { return sound.musicOff; }, get music() { return sound.musicInfo(); },
   get output() { return sound.output(); }, get sounds() { return sound.played; }, get soundLevels() { return sound.levels(); },
 }) });

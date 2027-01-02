@@ -1,0 +1,4 @@
+{"checks":[
+{"item":1,"for":"slash/ opens and plays with the monk, by keys and touch","size":"phone","steps":[{"click":"Ember Cut"},{"see":"Ember Cut"},{"click":"Play"},{"click":"Pause"},{"see":"Paused"},{"click":"Resume"},{"click":"Pause"},{"reload":true},{"see":"Foes run in from both sides"},{"click":"Play"},{"see":"Score"}]},
+{"item":5,"for":"it is on the front page and in the automatic checks","steps":[{"see":"Ember Cut"},{"click":"Ember Cut"},{"see":"Foes run in from both sides"}]}
+]}
