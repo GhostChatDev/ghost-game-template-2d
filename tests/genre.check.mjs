@@ -762,7 +762,9 @@ if (GENRE === "fighter") {
     runs.map((r) => `combo ${r.bestCombo} (at least 3), ${r.parries} parries, ${r.counters} counters, ${r.guardBreaks} guard breaks, ${r.dodges} dodges, ${r.blocks} blocks (each at least 1); the rivals answered ${r.rivalAnswers}`).join("; "));
 }
 
-if (!["platformer", "tower-defense", "match3", "catch", "dodge", "action", "run-gun", "metroidvania", "roguelite", "cinematic", "fighter"].includes(GENRE)) record("genre", false, `no genre checks for "${GENRE}" (ghost.json): add a block to tests/genre.check.mjs and a bot`);
+if (GENRE === "slash") await (await import("./genre-slash.mjs")).default({ folder: FOLDER, bot: BOT, record, open, press, g, runBot, playtest });
+
+if (!["platformer", "tower-defense", "match3", "catch", "dodge", "action", "run-gun", "metroidvania", "roguelite", "cinematic", "fighter", "slash"].includes(GENRE)) record("genre", false, `no genre checks for "${GENRE}" (ghost.json): add a block to tests/genre.check.mjs and a bot`);
 
 await close();
 await writeFile(path.join(OUT, "genre.json"), JSON.stringify({ checks, balance }, null, 2));
