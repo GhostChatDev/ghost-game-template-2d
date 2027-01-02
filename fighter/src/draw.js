@@ -9,6 +9,7 @@ import { createFx } from "./fx.js";
 import { drawFx } from "./fx-draw.js";
 import { facetDisc, facetLine, lowSky, lowLayer, lowBlock, tri, tone } from "./art-lowpoly.js";
 import { BODIES, drawBody, drawArm } from "./art-figure.js";
+import { loadMonks, drawMonk } from "./art-monk.js";
 
 export const LOOKS = { shadow: "Shadow", pixel: "Pixel", painted: "Painted", lowpoly: "Low poly" };
 const REDUCED = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -29,7 +30,7 @@ const SWINGS = {
 const mix = (a, b, k) => { const o = { ...a }; for (const key in b) o[key] = (a[key] ?? STANCE[key]) + (b[key] - (a[key] ?? STANCE[key])) * k; return o; };
 const ease = (k) => k * k * (3 - 2 * k);
 
-function pose(f, time) {
+export function pose(f, time) {
   let P = { ...STANCE };
   const s = f.state, t = f.t;
   if (s === "idle") P.low += Math.sin(time * 4 + (f.id === "you" ? 0 : 2)) * 0.8;
@@ -64,6 +65,7 @@ function joints(f, P) {
 
 const num = (c) => parseInt(c.slice(1), 16);
 let kit = null;   // one particle kit a visit, so a change of look keeps the level the phone was given
+let sheets = null;   // the monk's pictures, loaded once a visit
 
 export function createDraw(look, theme) {
   const smooth = look !== "pixel", S = smooth ? 2 : 1, shadow = look === "shadow", painted = look === "painted";
@@ -73,6 +75,7 @@ export function createDraw(look, theme) {
   const T = theme[look];
   const bg = background();
   const trails = new Map(), cloth = new Map();
+  const monks = (sheets ??= loadMonks());
   let frame = 0, flash = 0;
   const fx = (kit ??= createFx({ w: VIEW.w, h: VIEW.h, reduced: REDUCED }));
   // The slash marks and parry stars are this game's own shapes: eight, made once and used again.
@@ -190,7 +193,16 @@ export function createDraw(look, theme) {
     // Ground shadow.
     if (!shadow) { ctx.globalAlpha = 0.3; ctx.fillStyle = "#000"; ctx.fillRect(px(f.x - 12), FLOOR, 24, 2); ctx.globalAlpha = 1; }
     const w = smooth ? 4.6 : 4, wt = smooth ? 6 : 5;
-    // Low poly: solid bodies (src/art-figure.js) instead of stroked limbs, then the same blade and trail.
+    // Low poly: the painted monk (src/art-monk.js), its blade drawn from the hand in the picture. Without a sheet,
+    // the solid bodies below (src/art-figure.js).
+    const who = f.id === "you" ? "you" : spec.gear, monk = look === "lowpoly" && monks.get(who, f, time);
+    if (monk) {
+      const hand = drawMonk(ctx, monk, f), by = [hand[0] - J.hF[0], hand[1] - J.hF[1]];
+      const to = (p) => [p[0] + by[0], p[1] + by[1]], M = { ...J, hF: hand, guard: to(J.guard), tip: to(J.tip) };
+      blade(f, M, spec);
+      ctx.restore();
+      return sweep(f, M, roll);
+    }
     if (look === "lowpoly") {
       const s = BODIES[f.id === "you" ? "you" : spec.gear] ?? BODIES.hood;
       drawBody(ctx, J, s, f.face);
@@ -303,6 +315,6 @@ export function createDraw(look, theme) {
     }
     if (flash > 0) { ctx.globalAlpha = REDUCED ? 0 : flash * 5; ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, VIEW.w, VIEW.h); ctx.globalAlpha = 1; flash -= dt; }
   }
-  return { look, canvas, react, draw, get particles() { return fx.count; }, get fx() { return fx.state; },
+  return { look, canvas, react, draw, get particles() { return fx.count; }, get fx() { return fx.state; }, get monks() { return monks.count; },
     clear() { fx.clear(); for (const m of marks) m.t = 0; trails.clear(); cloth.clear(); flash = 0; } };
 }
